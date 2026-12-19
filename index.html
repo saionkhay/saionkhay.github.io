@@ -291,6 +291,11 @@
   .pick-head h2{margin:0}
   .pick-count{font-size:11px;color:#7ef5da;font-weight:600;white-space:nowrap}
   .cdn-opts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .proxy-row{display:flex;gap:8px;margin:10px 0 0}
+  .proxy-row select,.proxy-row input{flex:1;min-width:0;border:1px solid rgba(255,255,255,.14);border-radius:13px;background:rgba(4,10,24,.44);color:var(--txt);padding:10px 12px;font:inherit;font-size:12.5px;outline:none}
+  .proxy-row input{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .proxy-row select:focus,.proxy-row input:focus{border-color:rgba(130,244,220,.6);box-shadow:0 0 0 3px rgba(62,234,194,.12)}
+
   .cdn-opt{
     border:1px solid rgba(255,255,255,.12);
     background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));
@@ -593,6 +598,23 @@
     <p class="pick-note" id="caNote" hidden>「SG去广告」已改为域名拦截模式，无需安装证书；可拦截主要广告域名，部分视频内广告可能仍会显示。</p>
   </section>
 
+  <section class="card pick-card" id="proxyCard" hidden>
+    <div class="pick-head">
+      <h2>ProxyIP 反代</h2>
+      <span class="pick-note" id="proxyStatus">默认 ProxyIP.CMLiussss.net</span>
+    </div>
+    <p class="pick-note">场景一：访问 YouTube / Google 等非 Cloudflare CDN 站点，Worker 直接访问，落地 IP 由所选优选 IP 决定，不需要 ProxyIP。<br>访问 Cloudflare 托管站点时直连失败会自动走 ProxyIP 中转（默认 ProxyIP.CMLiussss.net）。</p>
+    <div class="proxy-row">
+      <select id="proxyMode" aria-label="ProxyIP 模式">
+        <option value="auto">自动（默认 ProxyIP.CMLiussss.net）</option>
+        <option value="off">关闭 ProxyIP</option>
+        <option value="custom">自定义 ProxyIP</option>
+      </select>
+      <input id="proxyCustom" type="text" placeholder="ProxyIP.CMLiussss.net 或 IP:端口" hidden>
+    </div>
+    <p class="pick-note" id="proxyNote">仅对「直连 / 不使用 CDN」节点生效；非 Cloudflare 站点仍走所选优选 IP 直连。</p>
+  </section>
+
   <section class="card pick-card" id="pickCard" hidden>
     <div class="pick-head">
       <h2>自定义 IP</h2>
@@ -704,14 +726,30 @@
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script>window.__SHARE_API_BASE__='https://nl.onkkcc2027.ccwu.cc';window.__SHARE_DEFAULT_CDN__='nl';</script>
+<script>window.__SHARE_API_BASE__='https://share-79d.pages.dev';window.__SHARE_DEFAULT_CDN__='nl';</script>
 <script>
 (function(){
   'use strict';
   var API_BASE = String(window.__SHARE_API_BASE__ || '').replace(/\/+$/, '');
   var SUB_ORIGIN = API_BASE || location.origin;
+  var PROXY_STORE = 'cfshare_proxyip_v1';
+  var proxyCfg = { mode: 'auto', value: 'ProxyIP.CMLiussss.net' };
+  try{ var _pc = JSON.parse(localStorage.getItem(PROXY_STORE) || 'null'); if(_pc && (_pc.mode === 'auto' || _pc.mode === 'off' || _pc.mode === 'custom')) proxyCfg = _pc; }catch(e){}
   function apiUrl(path){ return API_BASE + path; }
-  function subUrl(code){ return SUB_ORIGIN + '/s/' + code; }
+  function proxyParamValue(){
+    if(proxyCfg.mode === 'off') return 'off';
+    if(proxyCfg.mode === 'custom'){
+      var v = String(proxyCfg.value || '').trim();
+      return /^[A-Za-z0-9.\-]+(?::\d{1,5})?$/.test(v) ? v : '';
+    }
+    return '';
+  }
+  function subUrl(code){
+    var u = SUB_ORIGIN + '/s/' + code;
+    var p = proxyParamValue();
+    if(p) u += '?proxyip=' + encodeURIComponent(p);
+    return u;
+  }
 
   var $ = function(s){ return document.querySelector(s); };
   var orb = $('#orb'), ring = $('#ring'), orbText = $('#orbText'), orbSub = $('#orbSub'), orbIcon = $('#orbIcon');
@@ -734,6 +772,7 @@
   var checkItems = [];
   var checkRanking = [];
   var cdnCard = $('#cdnCard'), pickCard = $('#pickCard'), cdnOpts = $('#cdnOpts'), cdnNote = $('#cdnNote'), caNote = $('#caNote');
+  var proxyCard = $('#proxyCard'), proxyModeEl = $('#proxyMode'), proxyCustomEl = $('#proxyCustom'), proxyStatusEl = $('#proxyStatus'), proxyNoteEl = $('#proxyNote');
   var pickList = $('#pickList'), pickCountText = $('#pickCountText'), pickCountInput = $('#pickCount'), pickConfirmBtn = null;
   var actionCard = $('#actionCard'), actionCount = $('#actionCount'), directImportBtn = $('#directImportBtn'), ytStartBtn = $('#ytStartBtn');
   var speedResults = [], pickRows = [], pickTotal = 0, pickCdnMode = 'direct';
@@ -1617,6 +1656,7 @@
       });
     });
     cdnCard.hidden = false;
+    if(proxyCard) proxyCard.hidden = false;
     pickCard.hidden = false;
     if(actionCard) actionCard.hidden = false;
     if(directImportBtn) directImportBtn.disabled = false;
@@ -1729,6 +1769,42 @@
   if(directImportBtn) directImportBtn.addEventListener('click', directImport);
   if(ytStartBtn) ytStartBtn.addEventListener('click', startYTFromPick);
   if(speedTestBtn) speedTestBtn.addEventListener('click', startSpeedTest);
+  function syncProxyUI(){
+    if(!proxyModeEl) return;
+    proxyModeEl.value = proxyCfg.mode;
+    if(proxyCustomEl){
+      proxyCustomEl.hidden = proxyCfg.mode !== 'custom';
+      if(proxyCfg.mode === 'custom' && document.activeElement !== proxyCustomEl) proxyCustomEl.value = proxyCfg.value || '';
+    }
+    if(proxyStatusEl) proxyStatusEl.textContent = proxyCfg.mode === 'off' ? '已关闭' : (proxyCfg.mode === 'custom' ? ('自定义：' + (proxyCfg.value || '未填写')) : '默认 ProxyIP.CMLiussss.net');
+    if(proxyNoteEl) proxyNoteEl.textContent = proxyCfg.mode === 'off' ? '已关闭 ProxyIP：Cloudflare 托管站点可能无法访问；YouTube/Google 等非 Cloudflare 站点不受影响。' : '仅对「直连 / 不使用 CDN」节点生效；非 Cloudflare 站点仍走所选优选 IP 直连。';
+  }
+  function saveProxyCfg(){
+    try{ localStorage.setItem(PROXY_STORE, JSON.stringify(proxyCfg)); }catch(e){}
+    if(saved && saved.code && subCard && !subCard.hidden){
+      saved.url = subUrl(saved.code);
+      saveStore(saved);
+      renderResult(saved, true);
+    }
+  }
+  if(proxyModeEl){
+    proxyModeEl.addEventListener('change', function(){
+      proxyCfg.mode = proxyModeEl.value;
+      if(proxyCfg.mode === 'custom' && !proxyCfg.value) proxyCfg.value = 'ProxyIP.CMLiussss.net';
+      syncProxyUI();
+      saveProxyCfg();
+    });
+  }
+  if(proxyCustomEl){
+    proxyCustomEl.addEventListener('change', function(){
+      proxyCfg.mode = 'custom';
+      proxyCfg.value = proxyCustomEl.value.trim();
+      syncProxyUI();
+      saveProxyCfg();
+    });
+  }
+  syncProxyUI();
+
   if(cdnOpts){
     cdnOpts.addEventListener('click', function(e){
       var btn = e.target && e.target.closest ? e.target.closest('.cdn-opt') : null;
@@ -1936,7 +2012,7 @@
     if(!keepYT){
       ytCard.hidden = !items.length;
       if(speedCard) speedCard.hidden = true;
-      cdnCard.hidden = true; pickCard.hidden = true; if(actionCard) actionCard.hidden = true;
+      cdnCard.hidden = true; if(proxyCard) proxyCard.hidden = true; pickCard.hidden = true; if(actionCard) actionCard.hidden = true;
       ytResults.innerHTML = '';
       ytImportBtn.hidden = true;
       ytImportBtn.disabled = false;
@@ -1982,7 +2058,7 @@
     statsEl.hidden = true;
     ytCard.hidden = true;
     if(speedCard) speedCard.hidden = true;
-    cdnCard.hidden = true; pickCard.hidden = true;
+    cdnCard.hidden = true; if(proxyCard) proxyCard.hidden = true; pickCard.hidden = true;
     rankCard.hidden = false;
     renderRank([], true);
 
