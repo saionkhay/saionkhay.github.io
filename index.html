@@ -603,16 +603,33 @@
       <h2>ProxyIP 反代</h2>
       <span class="pick-note" id="proxyStatus">默认 ProxyIP.CMLiussss.net</span>
     </div>
-    <p class="pick-note">场景一：访问 YouTube / Google 等非 Cloudflare CDN 站点，Worker 直接访问，落地 IP 由所选优选 IP 决定，不需要 ProxyIP。<br>访问 Cloudflare 托管站点时直连失败会自动走 ProxyIP 中转（默认 ProxyIP.CMLiussss.net）。</p>
+    <p class="pick-note">场景一：访问 YouTube / Google 等非 Cloudflare CDN 站点，Worker 直接访问，落地 IP 由所选优选 IP 决定，不需要 ProxyIP。<br>访问 Cloudflare 托管站点时直连失败会自动走 ProxyIP 中转；默认自动选择全球 ProxyIP，需要换地区可手动选择。</p>
     <div class="proxy-row">
       <select id="proxyMode" aria-label="ProxyIP 模式">
-        <option value="auto">自动（默认 ProxyIP.CMLiussss.net）</option>
+        <option value="auto">自动（全球）：ProxyIP.CMLiussss.net</option>
+        <optgroup label="手动选择 ProxyIP 地区">
+          <option value="hk">香港：ProxyIP.HK.CMLiussss.net</option>
+          <option value="sg">新加坡：ProxyIP.SG.CMLiussss.net</option>
+          <option value="jp">日本：ProxyIP.JP.CMLiussss.net</option>
+          <option value="kr">韩国：ProxyIP.KR.CMLiussss.net</option>
+          <option value="in">印度：ProxyIP.IN.CMLiussss.net</option>
+          <option value="us">美国：ProxyIP.US.CMLiussss.net</option>
+          <option value="nl">荷兰：ProxyIP.NL.CMLiussss.net</option>
+          <option value="de">德国：ProxyIP.DE.CMLiussss.net</option>
+          <option value="uk">英国：ProxyIP.UK.CMLiussss.net</option>
+          <option value="tw">台湾：ProxyIP.TW.CMLiussss.net</option>
+          <option value="my">马来西亚：ProxyIP.MY.CMLiussss.net</option>
+          <option value="th">泰国：ProxyIP.TH.CMLiussss.net</option>
+          <option value="id">印尼：ProxyIP.ID.CMLiussss.net</option>
+          <option value="ph">菲律宾：ProxyIP.PH.CMLiussss.net</option>
+          <option value="vn">越南：ProxyIP.VN.CMLiussss.net</option>
+        </optgroup>
         <option value="off">关闭 ProxyIP</option>
         <option value="custom">自定义 ProxyIP</option>
       </select>
       <input id="proxyCustom" type="text" placeholder="ProxyIP.CMLiussss.net 或 IP:端口" hidden>
     </div>
-    <p class="pick-note" id="proxyNote">仅对「直连 / 不使用 CDN」节点生效；非 Cloudflare 站点仍走所选优选 IP 直连。</p>
+    <p class="pick-note" id="proxyNote">默认自动=全球 ProxyIP.CMLiussss.net；仅对「直连 / 不使用 CDN」节点生效，非 Cloudflare 站点仍走所选优选 IP 直连。</p>
   </section>
 
   <section class="card pick-card" id="pickCard" hidden>
@@ -733,8 +750,30 @@
   var API_BASE = String(window.__SHARE_API_BASE__ || '').replace(/\/+$/, '');
   var SUB_ORIGIN = API_BASE || location.origin;
   var PROXY_STORE = 'cfshare_proxyip_v1';
-  var proxyCfg = { mode: 'auto', value: 'ProxyIP.CMLiussss.net' };
-  try{ var _pc = JSON.parse(localStorage.getItem(PROXY_STORE) || 'null'); if(_pc && (_pc.mode === 'auto' || _pc.mode === 'off' || _pc.mode === 'custom')) proxyCfg = _pc; }catch(e){}
+  var PROXY_GLOBAL = 'ProxyIP.CMLiussss.net';
+  var PROXY_REGIONS = {
+    hk: { label: '香港', host: 'ProxyIP.HK.CMLiussss.net' },
+    sg: { label: '新加坡', host: 'ProxyIP.SG.CMLiussss.net' },
+    jp: { label: '日本', host: 'ProxyIP.JP.CMLiussss.net' },
+    kr: { label: '韩国', host: 'ProxyIP.KR.CMLiussss.net' },
+    in: { label: '印度', host: 'ProxyIP.IN.CMLiussss.net' },
+    us: { label: '美国', host: 'ProxyIP.US.CMLiussss.net' },
+    nl: { label: '荷兰', host: 'ProxyIP.NL.CMLiussss.net' },
+    de: { label: '德国', host: 'ProxyIP.DE.CMLiussss.net' },
+    uk: { label: '英国', host: 'ProxyIP.UK.CMLiussss.net' },
+    tw: { label: '台湾', host: 'ProxyIP.TW.CMLiussss.net' },
+    my: { label: '马来西亚', host: 'ProxyIP.MY.CMLiussss.net' },
+    th: { label: '泰国', host: 'ProxyIP.TH.CMLiussss.net' },
+    id: { label: '印尼', host: 'ProxyIP.ID.CMLiussss.net' },
+    ph: { label: '菲律宾', host: 'ProxyIP.PH.CMLiussss.net' },
+    vn: { label: '越南', host: 'ProxyIP.VN.CMLiussss.net' }
+  };
+  var proxyCfg = { mode: 'auto', value: PROXY_GLOBAL };
+  try{
+    var _pc = JSON.parse(localStorage.getItem(PROXY_STORE) || 'null');
+    if(_pc && (_pc.mode === 'auto' || _pc.mode === 'off' || _pc.mode === 'custom' || PROXY_REGIONS[_pc.mode])) proxyCfg = _pc;
+    if(_pc && _pc.mode === 'custom' && String(_pc.value || '').trim() === PROXY_GLOBAL) proxyCfg = { mode: 'auto', value: PROXY_GLOBAL };
+  }catch(e){}
   function apiUrl(path){ return API_BASE + path; }
   function proxyParamValue(){
     if(proxyCfg.mode === 'off') return 'off';
@@ -742,7 +781,8 @@
       var v = String(proxyCfg.value || '').trim();
       return /^[A-Za-z0-9.\-]+(?::\d{1,5})?$/.test(v) ? v : '';
     }
-    return '';
+    if(PROXY_REGIONS[proxyCfg.mode]) return PROXY_REGIONS[proxyCfg.mode].host;
+    return PROXY_GLOBAL;
   }
   function subUrl(code){
     var u = SUB_ORIGIN + '/s/' + code;
@@ -1769,15 +1809,27 @@
   if(directImportBtn) directImportBtn.addEventListener('click', directImport);
   if(ytStartBtn) ytStartBtn.addEventListener('click', startYTFromPick);
   if(speedTestBtn) speedTestBtn.addEventListener('click', startSpeedTest);
+  function proxyLabelFor(){
+    if(proxyCfg.mode === 'off') return '已关闭';
+    if(proxyCfg.mode === 'custom') return '自定义：' + (String(proxyCfg.value || '').trim() || '未填写');
+    if(PROXY_REGIONS[proxyCfg.mode]) return PROXY_REGIONS[proxyCfg.mode].label + '：' + PROXY_REGIONS[proxyCfg.mode].host;
+    return '自动（全球）：' + PROXY_GLOBAL;
+  }
   function syncProxyUI(){
     if(!proxyModeEl) return;
+    if(proxyCfg.mode !== 'custom' && !PROXY_REGIONS[proxyCfg.mode] && proxyCfg.mode !== 'off') proxyCfg.mode = 'auto';
     proxyModeEl.value = proxyCfg.mode;
     if(proxyCustomEl){
       proxyCustomEl.hidden = proxyCfg.mode !== 'custom';
       if(proxyCfg.mode === 'custom' && document.activeElement !== proxyCustomEl) proxyCustomEl.value = proxyCfg.value || '';
     }
-    if(proxyStatusEl) proxyStatusEl.textContent = proxyCfg.mode === 'off' ? '已关闭' : (proxyCfg.mode === 'custom' ? ('自定义：' + (proxyCfg.value || '未填写')) : '默认 ProxyIP.CMLiussss.net');
-    if(proxyNoteEl) proxyNoteEl.textContent = proxyCfg.mode === 'off' ? '已关闭 ProxyIP：Cloudflare 托管站点可能无法访问；YouTube/Google 等非 Cloudflare 站点不受影响。' : '仅对「直连 / 不使用 CDN」节点生效；非 Cloudflare 站点仍走所选优选 IP 直连。';
+    if(proxyStatusEl) proxyStatusEl.textContent = proxyLabelFor();
+    if(proxyNoteEl){
+      if(proxyCfg.mode === 'off') proxyNoteEl.textContent = '已关闭 ProxyIP：Cloudflare 托管站点可能无法访问；YouTube/Google 等非 Cloudflare 站点不受影响。';
+      else if(PROXY_REGIONS[proxyCfg.mode]) proxyNoteEl.textContent = '当前手动指定：' + PROXY_REGIONS[proxyCfg.mode].label + '（' + PROXY_REGIONS[proxyCfg.mode].host + '）；仅对「直连 / 不使用 CDN」节点生效。';
+      else if(proxyCfg.mode === 'custom') proxyNoteEl.textContent = '当前自定义 ProxyIP：' + (String(proxyCfg.value || '').trim() || '未填写') + '；仅对「直连 / 不使用 CDN」节点生效。';
+      else proxyNoteEl.textContent = '当前自动=全球 ProxyIP.CMLiussss.net；需要换地区可在下拉里手动选择（香港/新加坡/日本/美国/荷兰等）。';
+    }
   }
   function saveProxyCfg(){
     try{ localStorage.setItem(PROXY_STORE, JSON.stringify(proxyCfg)); }catch(e){}
