@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>PayloadCertificateFileName</key>
+			<string>onkhay-yt-ca.crt</string>
+			<key>PayloadContent</key>
+			<data>
+			MIIDVzCCAj+gAwIBAgIUQ/x1bUXczX9ah9OdsRNJv9uN+Y0wDQYJ
+			KoZIhvcNAQELBQAwMzEgMB4GA1UEAwwXT25raGF5IFlvdVR1YmUg
+			Q2xlYW4gQ0ExDzANBgNVBAoMBk9ua2hheTAeFw0yNjEyMTkxMTEy
+			MjFaFw0zNjEyMTYxMTEyMjFaMDMxIDAeBgNVBAMMF09ua2hheSBZ
+			b3VUdWJlIENsZWFuIENBMQ8wDQYDVQQKDAZPbmtoYXkwggEiMA0G
+			CSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQCmTjAi5gS9HvaMf2bJ
+			HGJPXeNYZH/EaTePCSbKKBan2lm287ptr4dT6V34/diTcbWGG+hO
+			kkLPytviUnJMySocdiq3xYCzPZqoGyan7F7Z9GOP+rBS3avz+s7d
+			7GO7pVCDqrB73YV1FYjVi+/qIs3fKv1OXdby0fYR1/TYymIAbgAQ
+			bzrLuhk8gEukQ+PK927ZhRkvTKALV5PzPEHGT27ce/dPGtKaSXFj
+			i6EVmPJ9MnFGdHyX/QJEFRq68L0UIqA2hIQiebc9bzcxqEER3vXv
+			NLUaldQT1VvZ2BQ5GxLL4B0TVYdGDP3O/Py5Ox9LsNnqVuVkncnb
+			KkUTpyvgIBN/AgMBAAGjYzBhMB0GA1UdDgQWBBQgNVv51+2GOVJ4
+			flAu5bwfr7PpXzAfBgNVHSMEGDAWgBQgNVv51+2GOVJ4flAu5bwf
+			r7PpXzAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBBjAN
+			BgkqhkiG9w0BAQsFAAOCAQEAgIAPrSa8ck7Dcva4ccoR/uPm99Uh
+			DlXaUFriewyFi331M1CHrb6ROAxPR66rop9IwGpAxoNdrnj0HsyM
+			U9a9aMZ1Wilf37S9RQPRwzTLstQfFmYrzh1lY4CXgKTInNC+it86
+			ZzgmxxdheV4g2dbrsKk5iF7wA87ioj62aRxsQ/Q5FeiY3+LBSY8n
+			AjYMv9Y2skgacbtzeBklfx+OHQ99Vq+wVCyMronYoCzN4R/nQAmj
+			rvuRDCq82kuDVH6xW/KPfdpkRt7zIcly8oQS36byyjtNbQ56ygzw
+			W9AHnH+ZAnds6I6NbMES8eH4R6lxlnnmI31kj/HeZY18R/JR59eJ
+			2w==
+			</data>
+			<key>PayloadDescription</key>
+			<string>Onkhay YouTube 去广告根证书（仅用于拦截 YouTube 广告相关域名）</string>
+			<key>PayloadDisplayName</key>
+			<string>Onkhay YouTube 去广告 CA</string>
+			<key>PayloadIdentifier</key>
+			<string>com.onkhay.ytca.cert</string>
+			<key>PayloadType</key>
+			<string>com.apple.security.root</string>
+			<key>PayloadUUID</key>
+			<string>7A7C1A2B-3D4E-4F50-9A6B-7C8D9E0F1A2B</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>安装后请在 设置 → 通用 → 关于本机 → 证书信任设置 中开启完全信任；仅用于 YouTube 去广告出口。</string>
+	<key>PayloadDisplayName</key>
+	<string>Onkhay YouTube 去广告 CA</string>
+	<key>PayloadIdentifier</key>
+	<string>com.onkhay.ytca.profile</string>
+	<key>PayloadOrganization</key>
+	<string>Onkhay</string>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>2B3C4D5E-6F70-4A8B-9C0D-1E2F3A4B5C6D</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>
