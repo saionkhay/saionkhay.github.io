@@ -662,7 +662,7 @@
   <section class="card sys-card" id="sysCard">
     <div class="sys-head">
       <h2>荷兰 VPS 实时占用</h2>
-      <span class="sys-live" id="sysLive"><i></i>0.5s 实时</span>
+      <span class="sys-live" id="sysLive"><i></i>1s 实时</span>
     </div>
     <div class="sys-grid">
       <div class="sys-tile nl" id="tileNL">
@@ -854,17 +854,18 @@
   var licenseServerOffset = 0;
   var sysCache = {};
   try{ sysCache = JSON.parse(localStorage.getItem('cfshare_sys') || '{}') || {}; }catch(e){ sysCache = {}; }
+  var sysFails = 0;
 
   var STORE = 'cfshare_v1';
   var CHECKER_BASE = 'https://check.onkkcc2027.ccwu.cc';
-  var YT_SG = CHECKER_BASE + '/api/youtube';
+  var YT_SG = apiUrl('/api/youtube');
   var YT_NL = YT_SG;
   var YT_API = YT_SG;
   var YT_START = YT_SG + '/start';
   var YT_STATUS = YT_SG + '/status/';
-  var SPEED_BASE = CHECKER_BASE + '/api/speed';
+  var SPEED_BASE = apiUrl('/api/speed');
   var SYS_NL = 'https://nl-vps.onkkcc2027.ccwu.cc/api/sysinfo';
-  var SYS_URLS = [SYS_NL, apiUrl('/api/sysinfo')];
+  var SYS_URLS = ['https://share-79d.pages.dev/api/sysinfo', SYS_NL, apiUrl('/api/sysinfo')];
   var CIRC = 2 * Math.PI * 92;
   var listCaches = {}, listPromises = {};
   var busy = false;
@@ -1527,29 +1528,59 @@
     return false;
   }
   async function fetchSys(urls){
-    for(var i=0;i<urls.length;i++){
-      var ctl = new AbortController();
-      var timer = setTimeout(function(){ ctl.abort(); }, 4000);
-      try{
-        var r = await fetch(urls[i], { cache:'no-store', signal:ctl.signal });
-        if(r.ok){
-          var j = await r.json();
-          if(j && j.ok) return j;
-        }
-      }catch(e){}
-      finally{ clearTimeout(timer); }
-    }
-    return null;
+    var list = [];
+    for(var i=0;i<urls.length;i++){ if(urls[i] && list.indexOf(urls[i]) < 0) list.push(urls[i]); }
+    if(!list.length) return null;
+    return await new Promise(function(resolve){
+      var done = false, pending = list.length, ctrls = [];
+      function finish(v){
+        if(done) return;
+        done = true;
+        for(var j=0;j<ctrls.length;j++){ try{ ctrls[j].abort(); }catch(e){} }
+        resolve(v || null);
+      }
+      list.forEach(function(url){
+        var ctl = new AbortController(); ctrls.push(ctl);
+        var timer = setTimeout(function(){ try{ ctl.abort(); }catch(e){} if(!done){ pending--; if(pending <= 0) finish(null); } }, 2500);
+        fetch(url, { cache:'no-store', signal:ctl.signal }).then(function(r){
+          if(!r.ok) return null;
+          return r.json();
+        }).then(function(j){
+          clearTimeout(timer);
+          if(done) return;
+          if(j && j.ok){ finish(j); return; }
+          pending--; if(pending <= 0) finish(null);
+        }).catch(function(){
+          clearTimeout(timer);
+          if(done) return;
+          pending--; if(pending <= 0) finish(null);
+        });
+      });
+    });
   }
   async function sysLoop(){
     var d = await fetchSys(SYS_URLS);
-    var ok = paintSys('nl', d);
     var live = $('#sysLive');
-    if(live){
-      live.innerHTML = '<i></i>' + (ok ? '0.5s 实时' : '重连中');
-      live.classList.toggle('warn', !ok);
+    if(d && d.ok){
+      sysFails = 0;
+      paintSys('nl', d);
+      if(live){
+        live.innerHTML = '<i></i>1s 实时';
+        live.classList.remove('warn');
+      }
+    }else{
+      sysFails++;
+      if(sysFails >= 3){
+        paintSys('nl', null);
+        if(live){
+          live.innerHTML = '<i></i>重连中';
+          live.classList.add('warn');
+        }
+      }else if(live){
+        live.innerHTML = '<i></i>刷新中';
+      }
     }
-    setTimeout(sysLoop, 500);
+    setTimeout(sysLoop, 1000);
   }
   function ipSetIdle(){
     ipCard.classList.remove('active');
