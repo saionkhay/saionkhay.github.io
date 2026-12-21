@@ -1178,6 +1178,24 @@
     toast((j && j.message) ? j.message : '密钥已失效，请重新输入');
     try{ licCard.scrollIntoView({ behavior:'smooth', block:'center' }); }catch(e){}
   }
+  async function adoptSubscriptionCode(code){
+    code = String(code || '').trim().toLowerCase();
+    if(!code) return false;
+    try{
+      var r = await fetch(apiUrl('/api/lookup/') + encodeURIComponent(code));
+      if(!r.ok) return false;
+      var j = await r.json();
+      if(!j || !j.ok || !j.items || !j.items.length) return false;
+      saved = {
+        code: j.code || code, day: j.day, items: j.items, ranking: j.ranking || j.items,
+        tested: j.tested || 0, available: j.available || j.items.length,
+        url: subUrl(j.code || code), ts: Date.now()
+      };
+      saveStore(saved);
+      renderResult(saved, true);
+      return true;
+    }catch(e){ return false; }
+  }
   async function checkLicense(){
     licenseStatus = 'checking';
     renderLicenseUI();
@@ -1261,6 +1279,14 @@
       licMsg.className = 'lic-msg ok';
       renderLicenseUI();
       toast('密钥已激活');
+      if(j.bound_code && (!saved || saved.code !== j.bound_code || !saved.items || !saved.items.length)){
+        var adopted = await adoptSubscriptionCode(j.bound_code);
+        if(adopted){
+          setState('done', '密钥已激活 · 已恢复原订阅');
+          toast('密钥已激活，已恢复原订阅');
+          return;
+        }
+      }
       if(saved && saved.code && saved.items && saved.items.length){
         renderResult(saved, true);
         syncSaved();
@@ -2764,6 +2790,11 @@
     syncSourceChips();
     renderLicenseUI();
     var allowed = await checkLicense();
+    if(allowed && license && license.bound_code && (!saved || saved.code !== license.bound_code || !saved.items || !saved.items.length)){
+      if(await adoptSubscriptionCode(license.bound_code)){
+        sameDay = !!(saved && saved.day === day && saved.items && saved.items.length);
+      }
+    }
     if(allowed && sameDay){
       renderResult(saved, true);
       recoverSaved();
