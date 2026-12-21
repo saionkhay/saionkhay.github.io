@@ -214,6 +214,7 @@
       <h2>生成访问密钥</h2>
       <p class="hint">客户在前端输入密钥后<b>开始计时</b>；到期后该订阅的所有节点会失效，续费时生成一个新密钥让客户在前端输入即可恢复原订阅码。</p>
       <div class="dur-chips" id="durChips">
+        <button type="button" class="dur-chip" data-minutes="1">1 分钟（测试）</button>
         <button type="button" class="dur-chip" data-days="1">1 天</button>
         <button type="button" class="dur-chip" data-days="7">7 天</button>
         <button type="button" class="dur-chip on" data-days="15">15 天</button>
@@ -516,7 +517,9 @@
   function updateDurChips(){
     var chips = durChips.querySelectorAll('.dur-chip');
     for(var i=0;i<chips.length;i++){
-      chips[i].classList.toggle('on', chips[i].getAttribute('data-days') === selectedDuration);
+      var dm = chips[i].getAttribute('data-minutes');
+      var v = dm ? (dm + 'm') : chips[i].getAttribute('data-days');
+      chips[i].classList.toggle('on', v === selectedDuration);
     }
     customRow.hidden = selectedDuration !== 'custom';
   }
@@ -530,6 +533,9 @@
       if(mins < 1) mins = 1;
       if(mins > 366 * 24 * 60) throw new Error('最长支持 366 天');
       return mins;
+    }
+    if(selectedDuration && selectedDuration.slice(-1) === 'm'){
+      return Math.round(parseFloat(selectedDuration.slice(0, -1)) || 1);
     }
     return Math.round(parseFloat(selectedDuration) * 1440);
   }
@@ -602,7 +608,8 @@
   durChips.addEventListener('click', function(e){
     var btn = e.target && e.target.closest ? e.target.closest('.dur-chip') : null;
     if(!btn) return;
-    selectedDuration = btn.getAttribute('data-days') || '15';
+    var dm = btn.getAttribute('data-minutes');
+    selectedDuration = dm ? (dm + 'm') : (btn.getAttribute('data-days') || '15');
     updateDurChips();
   });
   genBtn.addEventListener('click', generateKey);
