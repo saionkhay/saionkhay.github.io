@@ -802,6 +802,61 @@
   }
   await resolveApiBase();
   var SUB_ORIGIN = API_BASE || location.origin;
+
+  var nativeFetch = window.fetch.bind(window);
+  window.fetch = async function(input, init){
+    var url = typeof input === 'string' ? input : ((input && input.url) || '');
+    var rest = null;
+    if(API_BASE && url.indexOf(API_BASE) === 0){
+      rest = url.slice(API_BASE.length);
+    }else if(!API_BASE && url.indexOf('/api/') === 0){
+      rest = url;
+    }else{
+      for(var ci=0; ci<API_CANDIDATES.length; ci++){
+        var cb = API_CANDIDATES[ci];
+        if(cb && url.indexOf(cb) === 0){ rest = url.slice(cb.length); break; }
+      }
+    }
+    if(rest === null || rest.indexOf('/api/') !== 0) return nativeFetch(input, init);
+    var bases = [];
+    if(API_BASE || API_BASE === '') bases.push(API_BASE);
+    for(var bi=0; bi<API_CANDIDATES.length; bi++){
+      if(API_CANDIDATES[bi] !== API_BASE) bases.push(API_CANDIDATES[bi]);
+    }
+    var userSignal = init && init.signal;
+    var lastErr = null;
+    for(var i=0; i<bases.length; i++){
+      var base = bases[i];
+      var ctl = new AbortController();
+      var timer = setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 5000);
+      var opts = {};
+      if(init){ for(var k in init) opts[k] = init[k]; }
+      opts.signal = ctl.signal;
+      var onAbort = function(){ try{ ctl.abort(); }catch(e){} };
+      if(userSignal){
+        if(userSignal.aborted){ clearTimeout(timer); throw new DOMException('Aborted', 'AbortError'); }
+        userSignal.addEventListener('abort', onAbort, {once:true});
+      }
+      try{
+        var r = await nativeFetch((base || '') + rest, opts);
+        clearTimeout(timer);
+        if(userSignal) userSignal.removeEventListener('abort', onAbort);
+        if(base === '' && API_BASE !== '' && r.status === 404){
+          lastErr = new Error('HTTP 404');
+          continue;
+        }
+        if(base !== API_BASE){ API_BASE = base; SUB_ORIGIN = API_BASE || location.origin; }
+        return r;
+      }catch(e){
+        clearTimeout(timer);
+        if(userSignal) userSignal.removeEventListener('abort', onAbort);
+        if(userSignal && userSignal.aborted) throw e;
+        lastErr = e;
+      }
+    }
+    throw lastErr || new Error('network error');
+  };
+
   var PROXY_STORE = 'cfshare_proxyip_v1';
   var PROXY_GLOBAL = 'ProxyIP.CMLiussss.net';
   var PROXY_REGIONS = {
