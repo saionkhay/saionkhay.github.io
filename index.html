@@ -1918,7 +1918,7 @@
     var selected = getSelectedItems();
     if(!selected.length){ toast('请至少选择一个 IP'); return false; }
     checkItems = selected;
-    checkRanking = selected.map(function(x){ return { h:x.h, p:x.p, ms:x.ms, cdn:x.cdn, pending:true }; });
+    checkRanking = selected.map(function(x){ return { h:x.h, p:x.p, ms:x.ms, cc:x.cc||'', cdn:x.cdn, pending:true }; });
     checkTested = pickTotal;
     checkAvailable = speedResults.length;
     checkCleanCount = selected.length;
@@ -1942,9 +1942,9 @@
     if(!licenseActive){ promptLicense(); return; }
     var selected = getSelectedItems();
     if(!selected.length){ toast('请至少选择一个 IP'); return; }
-    var rank = selected.map(function(x){ return {h:x.h,p:x.p,ms:x.ms,cdn:x.cdn,clean:true,subscribed:true}; });
+    var rank = selected.map(function(x){ return {h:x.h,p:x.p,ms:x.ms,cc:x.cc||'',cdn:x.cdn,clean:true,subscribed:true}; });
     checkItems = selected;
-    checkRanking = selected.map(function(x){ return {h:x.h,p:x.p,ms:x.ms,cdn:x.cdn,clean:true}; });
+    checkRanking = selected.map(function(x){ return {h:x.h,p:x.p,ms:x.ms,cc:x.cc||'',cdn:x.cdn,clean:true}; });
     checkTested = pickTotal; checkAvailable = speedResults.length; checkCleanCount = selected.length;
     statTested.textContent = pickTotal; statAvail.textContent = selected.length; statAvailLabel.textContent = '已选';
     statFast.textContent = fmtMs(selected[0].ms) + 'ms'; statsEl.hidden = false;
@@ -2465,7 +2465,7 @@
       for(var i=0;i<checkRanking.length;i++){
         if(checkRanking[i].h === x.h && checkRanking[i].p === x.p){ found = checkRanking[i]; break; }
       }
-      return { h: x.h, p: x.p, ms: found ? found.ms : 9999, cdn: found && found.cdn ? found.cdn : '', clean: true };
+      return { h: x.h, p: x.p, ms: found ? found.ms : 9999, cc: found && found.cc ? found.cc : '', cdn: found && found.cdn ? found.cdn : '', clean: true };
     });
     for(var k=0;k<items.length;k++){
       var exists = false;
@@ -2474,7 +2474,7 @@
           exists = true; rank[n].subscribed = true; break;
         }
       }
-      if(!exists) rank.push({ h:items[k].h, p:items[k].p, ms:items[k].ms, cdn:items[k].cdn || '', clean:true, subscribed:true });
+      if(!exists) rank.push({ h:items[k].h, p:items[k].p, ms:items[k].ms, cc:items[k].cc || '', cdn:items[k].cdn || '', clean:true, subscribed:true });
     }
     var payload = {
       code: saved && saved.code ? saved.code : undefined,
