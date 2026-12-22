@@ -266,7 +266,7 @@
 
 <script>window.__ADMIN_API_BASE__='https://cf.onkkcc2027.ccwu.cc';</script>
 <script>
-(function(){
+(async function(){
   'use strict';
   document.addEventListener('gesturestart', function(e){ if(e.cancelable) e.preventDefault(); }, {passive:false});
   (function(){
@@ -278,6 +278,44 @@
     }, {passive:false});
   })();
   var API_BASE = String(window.__ADMIN_API_BASE__ || '').replace(/\/+$/, '');
+  var API_CANDIDATES = [];
+  function addApiCandidate(u){
+    u = String(u == null ? '' : u).replace(/\/+$/, '');
+    if(API_CANDIDATES.indexOf(u) < 0) API_CANDIDATES.push(u);
+  }
+  addApiCandidate(API_BASE);
+  addApiCandidate('https://cf.onkkcc2027.ccwu.cc');
+  addApiCandidate('https://nl.onkkcc2027.ccwu.cc');
+  addApiCandidate('https://share-79d.pages.dev');
+  addApiCandidate('');
+  async function resolveApiBase(){
+    return await new Promise(function(resolve){
+      var pending = API_CANDIDATES.length, done = false, ctrls = [];
+      if(!pending){ resolve(); return; }
+      function finish(base){
+        if(done) return;
+        done = true;
+        if(base !== null && base !== undefined) API_BASE = base;
+        for(var i=0;i<ctrls.length;i++){ try{ ctrls[i].abort(); }catch(e){} }
+        resolve();
+      }
+      API_CANDIDATES.forEach(function(base){
+        var ctl = new AbortController(); ctrls.push(ctl);
+        var timer = setTimeout(function(){ try{ ctl.abort(); }catch(e){} if(done) return; pending--; if(pending <= 0) finish(null); }, 2500);
+        fetch((base || '') + '/api/iplist?src=4&probe=1', { cache:'no-store', signal: ctl.signal }).then(function(r){
+          clearTimeout(timer);
+          if(done) return;
+          if(r && r.ok) finish(base);
+          else { pending--; if(pending <= 0) finish(null); }
+        }).catch(function(){
+          clearTimeout(timer);
+          if(done) return;
+          pending--; if(pending <= 0) finish(null);
+        });
+      });
+    });
+  }
+  await resolveApiBase();
   var SUB_ORIGIN = API_BASE || location.origin;
   function apiUrl(path){ return API_BASE + path; }
   var $ = function(s){ return document.querySelector(s); };
