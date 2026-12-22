@@ -1814,7 +1814,7 @@
     for(var i=0;i<pickRows.length;i++){
       if(!pickRows[i].checked) continue;
       var x = pickRows[i].x;
-      arr.push({ h: x.h, p: x.p, ms: x.ms, cdn: pickRows[i].cdn || '', clean: true });
+      arr.push({ h: x.h, p: x.p, ms: x.ms, cc: x.cc || '', cdn: pickRows[i].cdn || '', clean: true });
     }
     return arr;
   }
@@ -2328,7 +2328,7 @@
           var ms = await probe(it.h, it.p);
           done++;
           if(ms != null && ms >= 3 && ms <= 2290){
-            coarse.push({ h: it.h, p: it.p, ms: Math.round(ms * 10) / 10, raw: ms, samples: [ms] });
+            coarse.push({ h: it.h, p: it.p, ms: Math.round(ms * 10) / 10, cc: it.cc || '', raw: ms, samples: [ms] });
           }
           if(done === total || done % 4 === 0){
             setProgress(done / total * 0.55);
