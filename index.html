@@ -597,6 +597,7 @@
     </div>
     <div class="cdn-opts" id="cdnOpts">
       <button type="button" class="cdn-opt on" data-cdn="direct">不使用</button>
+      <button type="button" class="cdn-opt" data-cdn="direct_clean">直连去广告</button>
       <button type="button" class="cdn-opt" data-cdn="sg">新加坡</button>
       <button type="button" class="cdn-opt" data-cdn="nl">荷兰</button>
       <button type="button" class="cdn-opt" data-cdn="nl2">NL2</button>
@@ -604,7 +605,7 @@
       <button type="button" class="cdn-opt" data-cdn="bot">Bot-Hosting</button>
       <button type="button" class="cdn-opt" data-cdn="custom">自定义</button>
     </div>
-    <p class="pick-note" id="caNote" hidden>「SG去广告」已改为域名拦截模式，无需安装证书；可拦截主要广告域名，部分视频内广告可能仍会显示。</p>
+    <p class="pick-note" id="caNote" hidden>「去广告」模式使用域名拦截，无需安装证书；可拦截广告域名，部分视频内广告可能仍会显示。</p>
   </section>
 
   <section class="card pick-card" id="proxyCard" hidden>
@@ -1848,14 +1849,15 @@
     }
     if(cdnNote){
       cdnNote.textContent = mode === 'direct' ? '直连 Cloudflare Worker 出口'
+        : mode === 'direct_clean' ? '直连 Cloudflare Worker · 不经过 CDN（域名拦截广告，无需证书）'
         : mode === 'sg' ? '全部套 CDN · 新加坡出口'
         : mode === 'nl' ? '全部套 CDN · 荷兰出口'
         : mode === 'nl2' ? '全部套 CDN · NL2（Railway 荷兰）出口'
         : mode === 'sg_clean' ? '全部套 CDN · 新加坡出口（域名拦截广告，无需证书）'
         : mode === 'bot' ? '全部使用 Bot-Hosting 出口（芬兰）'
-        : '自定义：在下面逐个 IP 选择 直连 / SG / NL / NL2 / SG去广告 / BOT';
+        : '自定义：在下面逐个 IP 选择 直连 / 直连去广告 / SG / NL / NL2 / SG去广告 / BOT';
     }
-    if(caNote) caNote.hidden = !(mode === 'sg_clean' || mode === 'custom');
+    if(caNote) caNote.hidden = !(mode === 'direct_clean' || mode === 'sg_clean' || mode === 'custom');
     updatePickCount();
   }
   function renderPick(results){
@@ -1870,7 +1872,7 @@
         '<span class="pick-ip">' + esc(x.h) + ':' + x.p + '</span>' +
         '<span class="pick-ms">' + fmtMs(x.ms) + 'ms</span>' +
         '<select class="pick-cdn" data-i="' + i + '" disabled>' +
-          '<option value="">直连</option><option value="sg">SG</option><option value="nl">NL</option><option value="nl2">NL2</option><option value="sg_clean">SG去广告</option><option value="bot">BOT</option>' +
+          '<option value="">直连</option><option value="direct_clean">直连去广告</option><option value="sg">SG</option><option value="nl">NL</option><option value="nl2">NL2</option><option value="sg_clean">SG去广告</option><option value="bot">BOT</option>' +
         '</select>' +
       '</label>';
     }
@@ -2527,6 +2529,7 @@
     if(c === 'sg') return 'SG';
     if(c === 'nl') return 'NL';
     if(c === 'nl2') return 'NL2';
+    if(c === 'direct_clean') return '直连去广告';
     if(c === 'sg_clean') return 'SG去广告';
     if(c === 'bot') return 'BOT';
     if(c === 'resi_sg') return '住宅SG';
