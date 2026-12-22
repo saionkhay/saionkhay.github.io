@@ -999,6 +999,19 @@
   function saveStore(x){
     try{ localStorage.setItem(STORE, JSON.stringify(x)); }catch(e){}
   }
+  function clearSavedSubscription(){
+    saved = null;
+    try{ localStorage.removeItem(STORE); }catch(e){}
+    if(statsEl) statsEl.hidden = true;
+    if(subCard) subCard.hidden = true;
+    if(rankCard) rankCard.hidden = true;
+    if(ytCard) ytCard.hidden = true;
+    if(actionCard) actionCard.hidden = true;
+    if(pickCard) pickCard.hidden = true;
+    if(cdnCard) cdnCard.hidden = true;
+    if(proxyCard) proxyCard.hidden = true;
+    if(speedCard) speedCard.hidden = true;
+  }
   function todayStr(){
     try{
       var parts = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Shanghai', year:'numeric', month:'2-digit', day:'2-digit' }).formatToParts(new Date());
@@ -1386,21 +1399,24 @@
       licMsg.className = 'lic-msg ok';
       renderLicenseUI();
       toast('密钥已激活');
-      if(j.bound_code && (!saved || saved.code !== j.bound_code || !saved.items || !saved.items.length)){
-        var adopted = await adoptSubscriptionCode(j.bound_code);
-        if(adopted){
-          setState('done', '密钥已激活 · 已恢复原订阅');
-          toast('密钥已激活，已恢复原订阅');
+      if(j.bound_code){
+        if(!saved || saved.code !== j.bound_code || !saved.items || !saved.items.length){
+          var adopted = await adoptSubscriptionCode(j.bound_code);
+          if(adopted){
+            setState('done', '密钥已激活 · 已恢复原订阅');
+            toast('密钥已激活，已恢复原订阅');
+            return;
+          }
+        }else{
+          renderResult(saved, true);
+          syncSaved();
           return;
         }
       }
-      if(saved && saved.code && saved.items && saved.items.length){
-        renderResult(saved, true);
-        syncSaved();
-      }else{
-        setState('idle', '密钥已激活 · 点击圆圈开始测速');
-        updateIdleHint();
-      }
+      // 新密钥独立订阅：清掉浏览器里旧密钥的订阅码，必须重新测速生成全新链接
+      if(saved) clearSavedSubscription();
+      setState('idle', '新密钥已激活 · 点击圆圈重新测速生成新订阅');
+      updateIdleHint();
     }catch(e){
       licMsg.textContent = e.message || '密钥激活失败';
       licMsg.className = 'lic-msg';
@@ -2901,6 +2917,11 @@
       if(await adoptSubscriptionCode(license.bound_code)){
         sameDay = !!(saved && saved.day === day && saved.items && saved.items.length);
       }
+    }
+    if(allowed && license && !license.bound_code && saved){
+      // 已激活的新密钥还没绑定订阅：丢弃浏览器里旧密钥的订阅，避免把新密钥带到旧订阅码
+      clearSavedSubscription();
+      sameDay = false;
     }
     if(allowed && sameDay){
       renderResult(saved, true);
