@@ -777,7 +777,8 @@
   addApiCandidate('https://cf.onkkcc2027.ccwu.cc');
   addApiCandidate('https://nl.onkkcc2027.ccwu.cc');
   addApiCandidate('https://share-79d.pages.dev');
-  addApiCandidate('');
+  var isStaticHost = /(^|\.)github\.io$/.test(location.hostname) || /(^|\.)vercel\.app$/.test(location.hostname);
+  if(!isStaticHost) addApiCandidate('');
   async function resolveApiBase(){
     return await new Promise(function(resolve){
       var pending = API_CANDIDATES.length, done = false, ctrls = [];
@@ -795,8 +796,17 @@
         fetch((base || '') + '/api/iplist?src=4&probe=1', { cache:'no-store', signal: ctl.signal }).then(function(r){
           clearTimeout(timer);
           if(done) return;
-          if(r && r.ok) finish(base);
-          else { pending--; if(pending <= 0) finish(null); }
+          if(!r || !r.ok){ pending--; if(pending <= 0) finish(null); return; }
+          var ct = String(r.headers.get('content-type') || '').toLowerCase();
+          if(ct.indexOf('text/html') >= 0){ pending--; if(pending <= 0) finish(null); return; }
+          return r.text().then(function(t){
+            if(done) return;
+            if(String(t || '').trim().charAt(0) === '<'){ pending--; if(pending <= 0) finish(null); return; }
+            finish(base);
+          }).catch(function(){
+            if(done) return;
+            pending--; if(pending <= 0) finish(null);
+          });
         }).catch(function(){
           clearTimeout(timer);
           if(done) return;
@@ -846,8 +856,9 @@
         var r = await nativeFetch((base || '') + rest, opts);
         clearTimeout(timer);
         if(userSignal) userSignal.removeEventListener('abort', onAbort);
-        if(base === '' && API_BASE !== '' && r.status === 404){
-          lastErr = new Error('HTTP 404');
+        var respCt = String(r.headers.get('content-type') || '').toLowerCase();
+        if(respCt.indexOf('text/html') >= 0 || (base === '' && API_BASE !== '' && (r.status === 404 || r.status === 405))){
+          lastErr = new Error('HTTP ' + r.status + ' HTML');
           continue;
         }
         if(base !== API_BASE){ API_BASE = base; SUB_ORIGIN = API_BASE || location.origin; }
