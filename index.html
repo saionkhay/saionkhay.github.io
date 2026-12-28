@@ -166,6 +166,22 @@
   .lic-msg{font-size:11px;color:#ffb8b8;line-height:1.6;margin:8px 0 0;min-height:16px}
   .lic-msg.ok{color:#8df5df}
 
+  /* 今日免费额度用量 */
+  .usage-card{margin:0 0 14px;padding:16px;overflow:hidden}
+  .usage-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .usage-head h2{margin:0}
+  .usage-badge{flex:none;border-radius:999px;padding:5px 10px;font-size:10px;font-weight:700;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#cbd8ee;white-space:nowrap;letter-spacing:.2px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .usage-badge.ok{color:#baffef;border-color:rgba(62,234,194,.4);background:rgba(62,234,194,.15)}
+  .usage-badge.warn{color:#ffe0b3;border-color:rgba(255,184,107,.32);background:rgba(255,184,107,.11)}
+  .usage-badge.bad{color:#ffd3d3;border-color:rgba(255,126,126,.35);background:rgba(255,126,126,.13)}
+  .usage-bar{height:8px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+  .usage-bar i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#3eeac2,#6fb8ff);transition:width .6s var(--ease)}
+  .usage-bar.warn i{background:linear-gradient(90deg,#ffb86b,#ff9a6b)}
+  .usage-bar.hot i{background:linear-gradient(90deg,#ff7e7e,#ff5c8a)}
+  .usage-nums{display:flex;justify-content:space-between;gap:10px;margin-top:9px;font-size:11.5px;color:var(--muted)}
+  .usage-nums b{color:#eef5ff;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:700;letter-spacing:.2px}
+  .usage-meta{font-size:11px;color:var(--muted);margin-top:6px;line-height:1.6}
+
   .source{margin:0 0 12px}
   .source-label{display:block;text-align:center;font-size:10.5px;color:var(--muted);letter-spacing:1.5px;font-weight:600;margin-bottom:8px}
   .chip-scroll{
@@ -543,6 +559,19 @@
       </div>
       <p class="lic-msg" id="licMsg"></p>
     </div>
+  </section>
+
+  <section class="card usage-card" id="usageCard">
+    <div class="usage-head">
+      <h2>今日免费额度</h2>
+      <span class="usage-badge" id="usageBadge">读取中</span>
+    </div>
+    <div class="usage-bar" id="usageBar"><i id="usageFill"></i></div>
+    <div class="usage-nums">
+      <span>已用 <b id="usageUsed">—</b></span>
+      <span>剩余 <b id="usageLeft">—</b></span>
+    </div>
+    <div class="usage-meta" id="usageMeta">正在读取今日 Cloudflare 免费请求额度…</div>
   </section>
 
   <div class="setup">
@@ -971,6 +1000,43 @@
   var licMeta = $('#licMeta'), licChangeBtn = $('#licChangeBtn'), licForm = $('#licForm'), licHint = $('#licHint');
   var licInput = $('#licInput'), licSubmitBtn = $('#licSubmitBtn'), licMsg = $('#licMsg');
   var LIC_STORE = 'cfshare_license_v1';
+  var usageCard = $('#usageCard'), usageBadge = $('#usageBadge'), usageBar = $('#usageBar'), usageFill = $('#usageFill');
+  var usageUsed = $('#usageUsed'), usageLeft = $('#usageLeft'), usageMeta = $('#usageMeta');
+  function fmtUsageNum(n){
+    try{ return Number(n || 0).toLocaleString('en-US'); }catch(e){ return String(n || 0); }
+  }
+  function fmtUsageClock(ms){
+    if(!ms) return '';
+    try{
+      var d = new Date(Number(ms));
+      if(isNaN(d.getTime())) return '';
+      var p = function(x){ return (x < 10 ? '0' : '') + x; };
+      return p(d.getHours()) + ':' + p(d.getMinutes());
+    }catch(e){ return ''; }
+  }
+  async function loadUsage(){
+    if(!usageCard) return;
+    try{
+      var r = await fetch(apiUrl('/api/usage'), { cache:'no-store' });
+      if(!r || !r.ok) throw new Error('status');
+      var j = await r.json();
+      if(!j || !j.ok) throw new Error('empty');
+      var used = Number(j.used || 0), limit = Number(j.limit || 100000);
+      var pct = limit ? Math.min(100, used / limit * 100) : 0;
+      usageUsed.textContent = fmtUsageNum(used);
+      usageLeft.textContent = fmtUsageNum(Math.max(0, limit - used));
+      usageFill.style.width = Math.max(1.5, pct).toFixed(1) + '%';
+      usageBadge.textContent = pct.toFixed(1) + '%';
+      usageBadge.className = 'usage-badge' + (pct >= 90 ? ' bad' : (pct >= 70 ? ' warn' : ' ok'));
+      if(usageBar) usageBar.className = 'usage-bar' + (pct >= 90 ? ' hot' : (pct >= 70 ? ' warn' : ''));
+      var upd = fmtUsageClock(j.updatedAt);
+      usageMeta.textContent = '今日共 ' + fmtUsageNum(limit) + ' 次免费请求' + (upd ? ' · 更新于 ' + upd : '') + ' · 每日 08:00（北京时间）重置';
+    }catch(e){
+      usageBadge.textContent = '读取失败';
+      usageBadge.className = 'usage-badge warn';
+      usageMeta.textContent = '暂时读不到用量数据，稍后再试';
+    }
+  }
   var license = null;
   try{ license = JSON.parse(localStorage.getItem(LIC_STORE) || 'null'); }catch(e){ license = null; }
   var licenseActive = false;
@@ -2935,6 +3001,7 @@
 
   (async function init(){
     detectMyIp();
+    loadUsage();
     var day = todayStr();
     var sameDay = !!(saved && saved.day === day && saved.items && saved.items.length);
     if(saved && saved.src) selectedSrc = saved.src;
