@@ -170,6 +170,73 @@
     .gen-key{font-size:18px}
     .stats{grid-template-columns:repeat(2,1fr)}
   }
+
+  /* ================= CYBER THEME (2026-12-28) ================= */
+  :root{
+    --bg:#04040a; --txt:#e8faff; --muted:#7f95ab;
+    --line:rgba(0,229,255,.28); --line-soft:rgba(0,229,255,.08);
+    --accent:#00e5ff; --accent2:#ff2bd6; --amber:#ffb86b; --red:#ff2bd6; --violet:#ff2bd6;
+  }
+  body{
+    background:
+      linear-gradient(rgba(0,229,255,.055) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(255,43,214,.055) 1px,transparent 1px),
+      radial-gradient(900px 620px at 50% -12%,rgba(255,43,214,.16),transparent 62%),
+      radial-gradient(900px 700px at 50% 112%,rgba(0,229,255,.12),transparent 62%),
+      #04040a;
+    background-size:34px 34px,34px 34px,auto,auto,auto;
+    background-attachment:fixed;
+  }
+  .glass{
+    border-radius:6px;border:1px solid rgba(0,229,255,.28);
+    background:rgba(10,12,26,.86);
+    backdrop-filter:none;-webkit-backdrop-filter:none;
+    box-shadow:0 0 22px rgba(0,229,255,.07),inset 0 1px 0 rgba(0,229,255,.06);
+  }
+  .logo{border-radius:6px;background:linear-gradient(135deg,#00e5ff,#ff2bd6);color:#04040a;box-shadow:0 0 18px rgba(0,229,255,.4)}
+  .login-card h1,.topbar h1{
+    font-family:"Courier New",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    letter-spacing:2px;
+    background:linear-gradient(90deg,#00e5ff,#ff2bd6);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .login-sub{color:#6f8399}
+  label.fld{color:#7f95ab;letter-spacing:1.2px}
+  input,select{
+    border-radius:6px;border:1px solid rgba(0,229,255,.28);
+    background-color:rgba(10,12,26,.86);color:#e8faff;
+    box-shadow:none;
+  }
+  input:focus,select:focus{border-color:rgba(0,229,255,.7);box-shadow:0 0 0 3px rgba(0,229,255,.14)}
+  input::placeholder{color:#5f768a}
+  .btn{border-radius:6px;border:1px solid rgba(0,229,255,.25);background:rgba(0,229,255,.06);color:#d9f6ff;box-shadow:none}
+  .btn.primary{border-color:transparent;background:linear-gradient(135deg,#00e5ff,#ff2bd6);color:#04040a;box-shadow:0 0 22px rgba(0,229,255,.35)}
+  .btn.small{border-radius:6px}
+  .btn.danger{border-color:rgba(255,43,214,.35);color:#ffc2f2;background:rgba(255,43,214,.10)}
+  .msg.ok{color:#8df5df}
+  .stat{border-radius:6px;border:1px solid rgba(0,229,255,.28);background:rgba(10,12,26,.86);box-shadow:0 0 22px rgba(0,229,255,.07),inset 0 1px 0 rgba(0,229,255,.06)}
+  .stat b{color:#e8faff;text-shadow:0 0 18px rgba(0,229,255,.45)}
+  .stat.good b{color:#00e5ff}.stat.warn b{color:#ffb86b}.stat.bad b{color:#ff2bd6}
+  .card h2{font-family:"Courier New",monospace;letter-spacing:1.8px;color:#7fd9ec}
+  .card h2:before{background:linear-gradient(135deg,#00e5ff,#ff2bd6);box-shadow:0 0 10px rgba(0,229,255,.85)}
+  .hint b{color:#a8e8f5}
+  .dur-chip{border-radius:999px;border:1px solid rgba(0,229,255,.22);background:rgba(0,229,255,.05);color:#a8e8f5;box-shadow:none}
+  .dur-chip.on{border-color:transparent;background:linear-gradient(135deg,#00e5ff,#ff2bd6);color:#04040a;font-weight:700;box-shadow:0 0 18px rgba(0,229,255,.35)}
+  .gen-result{border-radius:6px;border:1px solid rgba(0,229,255,.4);background:linear-gradient(135deg,rgba(0,229,255,.10),rgba(255,43,214,.07))}
+  .gen-result .gr-label{color:#7fd9ec}
+  .gen-key{color:#e8faff}
+  .item-key,.item-code,.item-title{color:#e8faff}
+  .badge{border-color:rgba(0,229,255,.25);color:#8fdcf0;background:rgba(0,229,255,.08)}
+  .badge.active{color:#9ff6ff;border-color:rgba(0,229,255,.45);background:rgba(0,229,255,.14)}
+  .badge.pending{color:#b9e6ff;border-color:rgba(0,229,255,.35);background:rgba(0,229,255,.10)}
+  .badge.unused{color:#ffc6f1;border-color:rgba(255,43,214,.35);background:rgba(255,43,214,.10)}
+  .badge.expired,.badge.disabled{color:#ffc2f2;border-color:rgba(255,43,214,.4);background:rgba(255,43,214,.12)}
+  .badge.replaced{color:#9fb1cf;border-color:rgba(0,229,255,.15);background:rgba(0,229,255,.03)}
+  .badge.legacy{color:#ffd9a8;border-color:rgba(255,184,107,.3);background:rgba(255,184,107,.1)}
+  .item-meta b{color:#a8e8f5}
+  .dot-ok{color:#00e5ff}
+  footer{color:#5f768a}
+  #toast{background:rgba(8,10,22,.92);border-color:rgba(0,229,255,.35);color:#e8faff;box-shadow:0 0 26px rgba(0,229,255,.18)}
 </style>
 </head>
 <body>
