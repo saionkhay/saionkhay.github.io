@@ -645,6 +645,10 @@
   #toast{background:rgba(8,10,22,.92);border-color:rgba(0,229,255,.35);color:#e8faff;box-shadow:0 0 26px rgba(0,229,255,.18)}
   footer{color:#5f768a}
   footer b{color:#9fd9e8}
+  .usage-meta b{color:#e8faff;font-weight:700}
+  .usage-clock{margin-top:7px;font-size:11px;color:#7fd9ec;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .usage-clock .uclock-dot{width:6px;height:6px;border-radius:50%;background:#00e5ff;box-shadow:0 0 8px rgba(0,229,255,.9);animation:uclockBlink 1s steps(2,start) infinite;flex:none}
+  @keyframes uclockBlink{0%{opacity:1}50%{opacity:.2}100%{opacity:1}}
 </style>
 </head>
 <body data-state="idle">
@@ -707,6 +711,7 @@
       <span>剩余 <b id="usageLeft">—</b></span>
     </div>
     <div class="usage-meta" id="usageMeta">正在读取今日 Cloudflare 免费请求额度…</div>
+    <div class="usage-clock" id="usageClock"><i class="uclock-dot"></i><span id="usageClockText">当前时间 --:--:--</span></div>
   </section>
 
   <div class="setup">
@@ -1137,20 +1142,41 @@
   var LIC_STORE = 'cfshare_license_v1';
   var usageCard = $('#usageCard'), usageBadge = $('#usageBadge'), usageBar = $('#usageBar'), usageFill = $('#usageFill');
   var usageUsed = $('#usageUsed'), usageLeft = $('#usageLeft'), usageMeta = $('#usageMeta');
+  var usageClockText = $('#usageClockText');
+  var USAGE_POLL_MS = 10000;
+  var usageLastLimit = 0, usageLastUpd = 0, usageNextAt = 0, usageErr = false;
   function fmtUsageNum(n){
     try{ return Number(n || 0).toLocaleString('en-US'); }catch(e){ return String(n || 0); }
+  }
+  function fmtClockHMS(d){
+    var p = function(x){ return (x < 10 ? '0' : '') + x; };
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
   }
   function fmtUsageClock(ms){
     if(!ms) return '';
     try{
       var d = new Date(Number(ms));
       if(isNaN(d.getTime())) return '';
-      var p = function(x){ return (x < 10 ? '0' : '') + x; };
-      return p(d.getHours()) + ':' + p(d.getMinutes());
+      return fmtClockHMS(d);
     }catch(e){ return ''; }
+  }
+  function renderUsageMeta(){
+    if(!usageMeta) return;
+    if(usageErr){
+      usageMeta.textContent = '暂时读不到用量数据，10 秒后重试';
+      return;
+    }
+    if(!usageLastLimit){
+      usageMeta.textContent = '正在读取今日 Cloudflare 免费请求额度…';
+      return;
+    }
+    var upd = fmtUsageClock(usageLastUpd);
+    var left = Math.max(0, Math.ceil((usageNextAt - Date.now()) / 1000));
+    usageMeta.textContent = '今日共 ' + fmtUsageNum(usageLastLimit) + ' 次免费请求' + (upd ? ' · 更新于 ' + upd : '') + ' · ' + left + ' 秒后自动刷新 · 每日 08:00 重置';
   }
   async function loadUsage(){
     if(!usageCard) return;
+    usageNextAt = Date.now() + USAGE_POLL_MS;
     try{
       var r = await fetch(apiUrl('/api/usage'), { cache:'no-store' });
       if(!r || !r.ok) throw new Error('status');
@@ -1164,22 +1190,42 @@
       usageBadge.textContent = pct.toFixed(1) + '%';
       usageBadge.className = 'usage-badge' + (pct >= 90 ? ' bad' : (pct >= 70 ? ' warn' : ' ok'));
       if(usageBar) usageBar.className = 'usage-bar' + (pct >= 90 ? ' hot' : (pct >= 70 ? ' warn' : ''));
-      var upd = fmtUsageClock(j.updatedAt);
-      usageMeta.textContent = '今日共 ' + fmtUsageNum(limit) + ' 次免费请求' + (upd ? ' · 更新于 ' + upd : '') + ' · 每 30 秒自动刷新 · 每日 08:00 重置';
+      usageLastLimit = limit;
+      usageLastUpd = Number(j.updatedAt) || Date.now();
+      usageErr = false;
+      renderUsageMeta();
     }catch(e){
       usageBadge.textContent = '读取失败';
       usageBadge.className = 'usage-badge warn';
-      usageMeta.textContent = '暂时读不到用量数据，稍后再试';
+      usageErr = true;
+      renderUsageMeta();
     }
   }
-  var usageTimer = null;
+  var usageTimer = null, usageClockTimer = null;
   function startUsageAutoRefresh(){
     if(usageTimer) clearInterval(usageTimer);
     usageTimer = setInterval(function(){
       if(document.visibilityState === 'visible') loadUsage();
-    }, 30000);
+    }, USAGE_POLL_MS);
+    if(usageClockTimer) clearInterval(usageClockTimer);
+    usageClockTimer = setInterval(function(){
+      if(document.visibilityState !== 'visible') return;
+      if(usageClockText) usageClockText.textContent = '当前时间 ' + fmtClockHMS(new Date());
+      renderUsageMeta();
+      if(licenseActive && licenseStatus !== 'legacy' && license && license.expires_at && licStatusText){
+        licStatusText.textContent = '已授权 · 剩余 ' + fmtRemainLic(license.expires_at);
+      }
+    }, 1000);
+    if(usageBadge){
+      usageBadge.style.cursor = 'pointer';
+      usageBadge.title = '点击立即刷新';
+      usageBadge.addEventListener('click', function(){ loadUsage(); });
+    }
     document.addEventListener('visibilitychange', function(){
-      if(document.visibilityState === 'visible') loadUsage();
+      if(document.visibilityState === 'visible'){
+        loadUsage();
+        if(usageClockText) usageClockText.textContent = '当前时间 ' + fmtClockHMS(new Date());
+      }
     });
   }
   var license = null;
@@ -1431,11 +1477,11 @@
   }
   function fmtRemainLic(ts){
     var diff = Number(ts || 0) - licNow();
-    if(diff <= 0) return '0 天';
-    var d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000), m = Math.floor((diff % 3600000) / 60000);
-    if(d > 0) return d + ' 天 ' + h + ' 小时';
-    if(h > 0) return h + ' 小时 ' + m + ' 分钟';
-    return Math.max(1, m) + ' 分钟';
+    if(diff <= 0) return '0 秒';
+    var d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000), m = Math.floor((diff % 3600000) / 60000), s = Math.floor((diff % 60000) / 1000);
+    if(d > 0) return d + ' 天 ' + h + ' 小时 ' + m + ' 分 ' + s + ' 秒';
+    if(h > 0) return h + ' 小时 ' + m + ' 分 ' + s + ' 秒';
+    return m + ' 分 ' + s + ' 秒';
   }
   function saveLicense(){
     try{
