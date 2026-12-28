@@ -1030,12 +1030,22 @@
       usageBadge.className = 'usage-badge' + (pct >= 90 ? ' bad' : (pct >= 70 ? ' warn' : ' ok'));
       if(usageBar) usageBar.className = 'usage-bar' + (pct >= 90 ? ' hot' : (pct >= 70 ? ' warn' : ''));
       var upd = fmtUsageClock(j.updatedAt);
-      usageMeta.textContent = '今日共 ' + fmtUsageNum(limit) + ' 次免费请求' + (upd ? ' · 更新于 ' + upd : '') + ' · 每日 08:00（北京时间）重置';
+      usageMeta.textContent = '今日共 ' + fmtUsageNum(limit) + ' 次免费请求' + (upd ? ' · 更新于 ' + upd : '') + ' · 每 30 秒自动刷新 · 每日 08:00 重置';
     }catch(e){
       usageBadge.textContent = '读取失败';
       usageBadge.className = 'usage-badge warn';
       usageMeta.textContent = '暂时读不到用量数据，稍后再试';
     }
+  }
+  var usageTimer = null;
+  function startUsageAutoRefresh(){
+    if(usageTimer) clearInterval(usageTimer);
+    usageTimer = setInterval(function(){
+      if(document.visibilityState === 'visible') loadUsage();
+    }, 30000);
+    document.addEventListener('visibilitychange', function(){
+      if(document.visibilityState === 'visible') loadUsage();
+    });
   }
   var license = null;
   try{ license = JSON.parse(localStorage.getItem(LIC_STORE) || 'null'); }catch(e){ license = null; }
@@ -3002,6 +3012,7 @@
   (async function init(){
     detectMyIp();
     loadUsage();
+    startUsageAutoRefresh();
     var day = todayStr();
     var sameDay = !!(saved && saved.day === day && saved.items && saved.items.length);
     if(saved && saved.src) selectedSrc = saved.src;
