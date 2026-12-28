@@ -510,6 +510,141 @@
   @media (prefers-reduced-motion:reduce){
     *{animation:none!important;transition:none!important}
   }
+
+  /* ================= CYBER THEME (2026-12-28) ================= */
+  :root{
+    --bg:#04040a; --txt:#e8faff; --muted:#7f95ab;
+    --line:rgba(0,229,255,.28); --line-soft:rgba(0,229,255,.08);
+    --accent:#00e5ff; --accent2:#ff2bd6; --violet:#ff2bd6; --amber:#ffb86b;
+    --glass-a:rgba(10,12,26,.92); --glass-b:rgba(8,10,22,.72);
+  }
+  body{
+    background:
+      linear-gradient(rgba(0,229,255,.055) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(255,43,214,.055) 1px,transparent 1px),
+      radial-gradient(900px 620px at 50% -12%,rgba(255,43,214,.16),transparent 62%),
+      radial-gradient(900px 700px at 50% 112%,rgba(0,229,255,.12),transparent 62%),
+      #04040a;
+    background-size:34px 34px,34px 34px,auto,auto,auto;
+    background-attachment:fixed;
+  }
+  body:before{
+    background:
+      radial-gradient(32% 28% at 22% 10%,rgba(255,43,214,.18),transparent 70%),
+      radial-gradient(30% 26% at 80% 6%,rgba(0,229,255,.16),transparent 70%),
+      radial-gradient(34% 28% at 52% 94%,rgba(0,229,255,.10),transparent 70%);
+    filter:blur(40px);
+    animation:aurora 26s ease-in-out infinite alternate;
+  }
+  body:after{display:none}
+  .logo{border-radius:6px;background:linear-gradient(135deg,#00e5ff,#ff2bd6);color:#04040a;box-shadow:0 0 18px rgba(0,229,255,.4)}
+  h1{font-family:"Courier New",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:2.5px;text-transform:uppercase;background:linear-gradient(90deg,#00e5ff,#ff2bd6);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .tagline{color:#6f8399}
+
+  .setup,.card,.stat,.sys-tile,.myip-row,.pick-list,.url-box,.lic-input-row input,.proxy-row select,.proxy-row input,.pick-tools input,.pick-cdn{
+    border-radius:6px!important;
+    border:1px solid rgba(0,229,255,.28)!important;
+    background:rgba(10,12,26,.86)!important;
+    box-shadow:0 0 22px rgba(0,229,255,.07),inset 0 1px 0 rgba(0,229,255,.06)!important;
+    backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  }
+  .card h2{font-family:"Courier New",monospace;letter-spacing:1.8px;color:#7fd9ec}
+  .stat b{color:#e8faff;text-shadow:0 0 18px rgba(0,229,255,.55)}
+
+  .myip-row{--myc:#00e5ff}
+  .myip-row.v4{border-color:rgba(0,229,255,.32)!important;background:linear-gradient(135deg,rgba(0,229,255,.10),rgba(0,229,255,.02))!important}
+  .myip-row.v6{--myc:#ff2bd6;border-color:rgba(255,43,214,.30)!important;background:linear-gradient(135deg,rgba(255,43,214,.09),rgba(255,43,214,.02))!important}
+  .myip-row.v6.ok{--myc:#00e5ff;border-color:rgba(0,229,255,.32)!important;background:linear-gradient(135deg,rgba(0,229,255,.10),rgba(0,229,255,.02))!important}
+  .myip-row.off{--myc:#ff2bd6;border-color:rgba(255,43,214,.30)!important;background:linear-gradient(135deg,rgba(255,43,214,.09),rgba(255,43,214,.02))!important}
+  .myip-tag{color:#b9f6ff;background:rgba(0,229,255,.12);border-color:rgba(0,229,255,.35)}
+  .myip-row.v6:not(.ok) .myip-tag,.myip-row.off .myip-tag{color:#ffc6f1;background:rgba(255,43,214,.12);border-color:rgba(255,43,214,.35)}
+  .myip-fam{background:rgba(4,6,14,.8);border-color:rgba(0,229,255,.25);color:#c8f6ff}
+  .myip-addr{color:#e8faff}
+
+  .lic-badge,.usage-badge{background:rgba(0,229,255,.08);border-color:rgba(0,229,255,.25);color:#8fdcf0}
+  .lic-badge.ok,.usage-badge.ok{color:#9ff6ff;border-color:rgba(0,229,255,.45);background:rgba(0,229,255,.14)}
+  .lic-badge.bad,.usage-badge.bad{color:#ffc2f2;border-color:rgba(255,43,214,.4);background:rgba(255,43,214,.12)}
+  .lic-badge.warn,.usage-badge.warn{color:#ffd9a8;border-color:rgba(255,184,107,.3);background:rgba(255,184,107,.1)}
+  .lic-pulse{background:#00e5ff;box-shadow:0 0 12px rgba(0,229,255,.85)}
+  .lic-change{color:#00e5ff}
+  .lic-line{color:#e8faff}
+  .lic-input-row input:focus{border-color:rgba(0,229,255,.7)!important;box-shadow:0 0 0 3px rgba(0,229,255,.14)!important}
+
+  .usage-bar{background:rgba(0,229,255,.08)}
+  .usage-bar i{background:linear-gradient(90deg,#00e5ff,#ff2bd6)}
+  .usage-bar.warn i{background:linear-gradient(90deg,#ffb86b,#ff2bd6)}
+  .usage-bar.hot i{background:linear-gradient(90deg,#ff2bd6,#ff5c8a)}
+  .usage-nums b{color:#e8faff}
+
+  .source-chip,.chip,.cdn-opt,.mini-btn,.myip-refresh,.gchip{
+    background:rgba(0,229,255,.05)!important;
+    border:1px solid rgba(0,229,255,.22)!important;
+    color:#a8e8f5!important;
+    box-shadow:none!important;
+  }
+  .source-chip.on,.chip.on,.cdn-opt.on,.gchip.on{
+    background:linear-gradient(135deg,#00e5ff,#ff2bd6)!important;
+    border-color:transparent!important;
+    color:#04040a!important;
+    font-weight:700;
+    box-shadow:0 0 18px rgba(0,229,255,.35)!important;
+  }
+  .chip.on b,.source-chip.on b{color:#04040a!important}
+
+  .orb{border-radius:16px;filter:drop-shadow(0 0 24px rgba(255,43,214,.35)) drop-shadow(0 0 18px rgba(0,229,255,.18))}
+  .orb:before{
+    border-radius:16px;
+    background:linear-gradient(160deg,rgba(255,43,214,.38),rgba(10,10,26,.92) 62%);
+    border:1px solid rgba(0,229,255,.55);
+    box-shadow:0 0 26px rgba(0,229,255,.28),inset 0 0 34px rgba(255,43,214,.28);
+    backdrop-filter:none;-webkit-backdrop-filter:none;
+  }
+  .orb:after{border-radius:12px;background:radial-gradient(circle at 50% 50%,rgba(255,43,214,.45),transparent 70%);filter:blur(18px)}
+  .orb-inner{
+    border-radius:12px;
+    background:radial-gradient(circle at 50% 50%,rgba(255,43,214,.26),rgba(6,6,18,.94) 72%);
+    border:1px solid rgba(0,229,255,.32);
+    box-shadow:inset 0 0 30px rgba(0,229,255,.16);
+    backdrop-filter:none;-webkit-backdrop-filter:none;
+  }
+  .orb-inner:after{opacity:.25}
+  .orb-inner:before{background:conic-gradient(from 0deg,transparent 0 60%,rgba(0,229,255,.22) 78%,rgba(255,43,214,.22) 88%,transparent 96%)}
+  .ring{display:none}
+  .orb-icon{color:#00e5ff;text-shadow:0 0 16px rgba(0,229,255,.7)}
+  .orb-text{color:#00e5ff;font-family:"Courier New",monospace;letter-spacing:2px;text-shadow:0 0 16px rgba(0,229,255,.55)}
+  .orb-sub{color:rgba(0,229,255,.62)}
+  body[data-state="testing"] .orb:before{animation:cyberPulse 1.3s ease-in-out infinite}
+  @keyframes cyberPulse{0%,100%{box-shadow:0 0 18px rgba(0,229,255,.25),inset 0 0 26px rgba(255,43,214,.22)}50%{box-shadow:0 0 38px rgba(0,229,255,.6),inset 0 0 36px rgba(255,43,214,.4)}}
+  body[data-state="done"] .orb-text{color:#00e5ff}
+  body[data-state="error"] .orb-icon{color:#ffb86b}
+
+  .sys-tile{--sysc:#00e5ff}
+  .sys-tile.nl{--sysc:#ff2bd6}
+  .sys-live i{background:#00e5ff;box-shadow:0 0 10px rgba(0,229,255,.85)}
+  .sys-ring-in{background:rgba(6,8,18,.75)}
+
+  .ip-card{--ipc:#ff2bd6}
+  .ip-card:before{background:radial-gradient(420px 170px at 10% 0%,rgba(255,43,214,.18),transparent 70%)}
+  .ip-card.active .ip-addr{color:#ffd0f4;text-shadow:0 0 24px rgba(255,43,214,.35)}
+  .ip-pill{border-color:rgba(255,43,214,.28);background:linear-gradient(180deg,rgba(255,43,214,.13),rgba(255,43,214,.04));color:#ffd0f4}
+  .ip-bar i{background:linear-gradient(90deg,#ff2bd6,#00e5ff)}
+  .ip-card.active .ip-bar i{box-shadow:0 0 12px rgba(255,43,214,.5)}
+
+  #qr{background:#f4fdff;border-color:rgba(0,229,255,.55);border-radius:10px;box-shadow:0 0 34px rgba(0,229,255,.25),0 0 0 8px rgba(0,229,255,.06)}
+  .url-box{color:#9fe8f6}
+  .btn{background:rgba(0,229,255,.06);border:1px solid rgba(0,229,255,.25);border-radius:6px;color:#d9f6ff;box-shadow:none}
+  .btn.primary{background:linear-gradient(135deg,#00e5ff,#ff2bd6);border-color:transparent;color:#04040a;box-shadow:0 0 22px rgba(0,229,255,.35)}
+  .note{color:#7f95ab}
+
+  .speed-bar i{background:linear-gradient(90deg,#00e5ff,#ff2bd6);box-shadow:0 0 12px rgba(0,229,255,.4)}
+  .yt-side-bar i{background:linear-gradient(90deg,#00e5ff,#ff2bd6)}
+  .yt-side-bar.sg i{background:linear-gradient(90deg,#00e5ff,#66b3ff)}
+  .yt-side-bar.nl i{background:linear-gradient(90deg,#ff2bd6,#ffb86b)}
+  .pick-count{color:#00e5ff}
+
+  #toast{background:rgba(8,10,22,.92);border-color:rgba(0,229,255,.35);color:#e8faff;box-shadow:0 0 26px rgba(0,229,255,.18)}
+  footer{color:#5f768a}
+  footer b{color:#9fd9e8}
 </style>
 </head>
 <body data-state="idle">
