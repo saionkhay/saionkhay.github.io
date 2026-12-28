@@ -2946,6 +2946,15 @@
     ytSplitTitle.textContent = '荷兰逐个检测（每次 1 个 IP）';
     ytProgressText.textContent = '正在启动荷兰逐个检测（' + sizes + ' 个）…';
     ytResults.innerHTML = '<div class="empty-rank">共 ' + total + ' 个已选 IP，全部荷兰逐个检测（每次 1 个 IP）…</div>';
+    var licCodeForYt = (saved && saved.code) || (license && license.bound_code) || '';
+    var startErr = '';
+    if(!licCodeForYt){
+      ytResults.innerHTML = '<div class="empty-rank">请先输入有效访问密钥激活后再检测（节点连接需要密钥鉴权）</div>';
+      ipFail('请先输入有效密钥');
+      ytBtn.disabled = false; ytBtn.textContent = '开始检测'; setSourcesDisabled(false);
+      ytRunning = false; releaseAwake();
+      return;
+    }
     try{
       await Promise.all(groups.map(async function(g){
         try{
@@ -2954,16 +2963,16 @@
           var r = await fetch(g.base + '/start', {
             method:'POST',
             headers:{ 'content-type':'application/json' },
-            body: JSON.stringify({ items: g.items.map(function(x){ return { h:x.h, p:x.p, cdn:x.cdn || '' }; }) }),
+            body: JSON.stringify({ lic: licCodeForYt, items: g.items.map(function(x){ return { h:x.h, p:x.p, cdn:x.cdn || '' }; }) }),
             signal: ctl.signal
           });
           clearTimeout(timer);
           if(r.status === 429) throw new Error('rate');
           var j = await r.json();
-          if(!r.ok || !j || !j.ok || !j.job) throw new Error('start');
+          if(!r.ok || !j || !j.ok || !j.job){ startErr = (j && j.error) ? String(j.error) : ('HTTP ' + r.status); throw new Error('start'); }
           g.job = j.job;
           g.status = 'running';
-        }catch(e){ g.status = 'error'; }
+        }catch(e){ g.status = 'error'; if(!startErr) startErr = (e && e.message) || ''; }
       }));
       if(!groups.some(function(g){ return g.job; })) throw new Error('all-start');
       ytResults.innerHTML = '<div class="empty-rank">共 ' + total + ' 个 500ms 以下节点，全部荷兰逐个检测（每次 1 个 IP）…</div>';
@@ -3027,8 +3036,9 @@
       ipDone();
       renderYT(all, true);
     }catch(e){
-      ytResults.innerHTML = '<div class="empty-rank">检测失败，请稍后重试</div>';
-      ipFail('检测失败，请稍后重试');
+      var em = startErr || '检测失败，请稍后重试';
+      ytResults.innerHTML = '<div class="empty-rank">' + esc(em) + '</div>';
+      ipFail(em);
     }finally{
       ytBtn.disabled = false;
       ytBtn.textContent = '重新检测';
