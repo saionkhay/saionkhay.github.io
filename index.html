@@ -836,7 +836,7 @@
         <button type="button" class="mini-btn on" id="pickSortOpenBtn">开页速度（反应快）</button>
         <button type="button" class="mini-btn" id="pickSortMsBtn">延迟 ms</button>
       </div>
-      <p class="pick-note" style="margin:6px 0 0">开页 = 真实走节点（含当前 ProxyIP/出口）打开网页主页+并行资源的实测耗时；只自动勾选 2 秒以内的 IP，2 秒以上或超时标红排后不选。</p>
+      <p class="pick-note" style="margin:6px 0 0">开页 = 真实走节点（含当前 ProxyIP/出口）打开网页主页+并行资源的实测耗时；只自动勾选 3 秒以内的 IP，3 秒以上或超时标红排后不选。</p>
     </div>
     <div class="pick-list" id="pickList"></div>
     </section>
@@ -2153,7 +2153,7 @@
   }
   function pickSortKey(x){
     if(pickSortMode === 'open'){
-      if(typeof x.open === 'number' && x.open > 0) return x.open < 2000 ? x.open : 5000 + x.open;
+      if(typeof x.open === 'number' && x.open > 0) return x.open < 3000 ? x.open : 5000 + x.open;
       return 999999 + (x.ms || 0);
     }
     return (typeof x.ms === 'number' && x.ms > 0) ? x.ms : 999999;
@@ -2176,7 +2176,7 @@
     var autoN = 0;
     pickRows = speedResults.map(function(x, i){
       var old = prev && prev[x.h + ':' + x.p];
-      var fastOk = (typeof x.open === 'number' && x.open > 0 && x.open < 2000);
+      var fastOk = (typeof x.open === 'number' && x.open > 0 && x.open < 3000);
       var chk = old ? old.checked : (fastOk && autoN < 10);
       if(!old && chk) autoN++;
       return { x:x, checked: chk, cdn: old ? old.cdn : '' };
@@ -2187,7 +2187,7 @@
       html += '<label class="pick-row">' +
         '<input type="checkbox" data-i="' + i + '"' + (pickRows[i].checked ? ' checked' : '') + '>' +
         '<span class="pick-ip" title="' + esc(x.h) + ':' + x.p + '">' + esc(x.h) + ':' + x.p + '</span>' +
-        '<span class="pick-stat2"><span class="pick-open' + ((typeof x.open === 'number' && x.open > 0) ? (x.open >= 2000 ? ' slow' : '') : ' miss') + '">' + fmtOpen(x) + '</span>' +
+        '<span class="pick-stat2"><span class="pick-open' + ((typeof x.open === 'number' && x.open > 0) ? (x.open >= 3000 ? ' slow' : '') : ' miss') + '">' + fmtOpen(x) + '</span>' +
         '<span class="pick-ms">' + fmtMs(x.ms) + 'ms</span></span>' +
         '<select class="pick-cdn" data-i="' + i + '" disabled>' +
           '<option value="">直连</option><option value="direct_clean">直连去广告</option><option value="sg">SG</option><option value="nl">NL</option><option value="nl2">NL2</option><option value="sg_clean">SG去广告</option><option value="bot">BOT</option>' +
@@ -2748,7 +2748,7 @@
       refined.sort(function(a,b){ return a.ms - b.ms; });
 
       // 真实链路开页实测：走完整节点（含当前 ProxyIP/出口）打开网页主页 + 3 路并行静态资源
-      // 规则：开页 <2000ms 的才自动勾选（最多 10 个），>=2s 或超时排后且不勾选
+      // 规则：开页 <3000ms 的才自动勾选（最多 10 个），>=3s 或超时排后且不勾选
       var openPool = refined.slice(0, Math.min(20, refined.length));
       var licForOpen = (license && license.bound_code) || (saved && saved.code) || '';
       if(openPool.length && licForOpen){
@@ -2758,7 +2758,7 @@
         addWo('https://cf.onkkcc2027.ccwu.cc/api/webopen');
         addWo('https://onkhay-share.vercel.app/api/webopen');
         setProgress(0.8);
-        statusEl.textContent = '正在走真实节点测网页浏览速度（只留 2 秒以内）…';
+        statusEl.textContent = '正在走真实节点测网页浏览速度（只留 3 秒以内）…';
         var woBody = JSON.stringify({
           lic: licForOpen, cdn: pickCdnMode, proxyip: proxyParamValue(),
           items: openPool.map(function(x){ return { h:x.h, p:x.p }; })
@@ -2806,7 +2806,7 @@
       for(var ci=0; ci<pickRows.length; ci++) if(pickRows[ci].checked) checkedNow++;
       statAvail.textContent = checkedNow;
       statAvailLabel.textContent = '已选';
-      var fastOpenArr = results.filter(function(x){ return typeof x.open === 'number' && x.open > 0 && x.open < 2000; });
+      var fastOpenArr = results.filter(function(x){ return typeof x.open === 'number' && x.open > 0 && x.open < 3000; });
       if(fastOpenArr.length){
         statFast.textContent = fmtOpen(fastOpenArr[0]);
         if(statFastLabel) statFastLabel.textContent = '最快开页';
@@ -2820,11 +2820,11 @@
       ytBtn.disabled = true;
       ytBtn.textContent = '开始检测';
       if(fastOpenArr.length){
-        setState('done', '测速完成 · 开页2秒内 ' + fastOpenArr.length + ' 个 · 最快开页 ' + fmtOpen(fastOpenArr[0]) + ' · 已自动勾选 ' + checkedNow + ' 个');
-        toast('已按开页 <2 秒优选并勾选 ' + checkedNow + ' 个');
+        setState('done', '测速完成 · 开页3秒内 ' + fastOpenArr.length + ' 个 · 最快开页 ' + fmtOpen(fastOpenArr[0]) + ' · 已自动勾选 ' + checkedNow + ' 个');
+        toast('已按开页 <3 秒优选并勾选 ' + checkedNow + ' 个');
       }else{
-        setState('done', '测速完成 · 没有开页在 2 秒内的节点（≥2s 已排后不选），建议换地区或来源重测');
-        toast('没有开页在 2 秒内的节点，请换地区或来源重测');
+        setState('done', '测速完成 · 没有开页在 3 秒内的节点（≥3s 已排后不选），建议换地区或来源重测');
+        toast('没有开页在 3 秒内的节点，请换地区或来源重测');
       }
     }catch(e){
       console.error(e);
