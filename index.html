@@ -358,6 +358,7 @@
   .pick-ms{color:var(--muted);font-size:10px;flex:none;font-variant-numeric:tabular-nums}
   .pick-open{color:#7fd9ec;font-size:11px;font-weight:700;flex:none;font-variant-numeric:tabular-nums}
   .pick-open.miss{color:var(--muted);font-weight:400}
+  .pick-open.slow{color:#ff8a8a}
   .pick-stat2{display:flex;flex-direction:column;align-items:flex-end;gap:1px;flex:none;min-width:44px}
   .pick-stat2 .pick-ms{font-size:9.5px}
   .pick-sort{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:var(--muted);flex-wrap:wrap}
@@ -835,7 +836,7 @@
         <button type="button" class="mini-btn on" id="pickSortOpenBtn">开页速度（反应快）</button>
         <button type="button" class="mini-btn" id="pickSortMsBtn">延迟 ms</button>
       </div>
-      <p class="pick-note" style="margin:6px 0 0">开页 = 模拟浏览器打开一个网页（主页 + 4 个资源并行加载）的实测耗时；ms = 连接握手延迟。</p>
+      <p class="pick-note" style="margin:6px 0 0">开页 = 真实走节点（含当前 ProxyIP/出口）打开网页主页+并行资源的实测耗时；只自动勾选 2 秒以内的 IP，2 秒以上或超时标红排后不选。</p>
     </div>
     <div class="pick-list" id="pickList"></div>
     </section>
@@ -2151,7 +2152,10 @@
     updatePickCount();
   }
   function pickSortKey(x){
-    if(pickSortMode === 'open') return (typeof x.open === 'number' && x.open > 0) ? x.open : 999999 + (x.ms || 0);
+    if(pickSortMode === 'open'){
+      if(typeof x.open === 'number' && x.open > 0) return x.open < 2000 ? x.open : 5000 + x.open;
+      return 999999 + (x.ms || 0);
+    }
     return (typeof x.ms === 'number' && x.ms > 0) ? x.ms : 999999;
   }
   function fmtOpen(x){
@@ -2169,10 +2173,13 @@
       for(var p=0;p<pickRows.length;p++) prev[pickRows[p].x.h + ':' + pickRows[p].x.p] = pickRows[p];
     }
     speedResults = results.slice().sort(function(a,b){ return pickSortKey(a) - pickSortKey(b); });
-    var def = Math.min(10, speedResults.length);
+    var autoN = 0;
     pickRows = speedResults.map(function(x, i){
       var old = prev && prev[x.h + ':' + x.p];
-      return { x:x, checked: old ? old.checked : (i < def), cdn: old ? old.cdn : '' };
+      var fastOk = (typeof x.open === 'number' && x.open > 0 && x.open < 2000);
+      var chk = old ? old.checked : (fastOk && autoN < 10);
+      if(!old && chk) autoN++;
+      return { x:x, checked: chk, cdn: old ? old.cdn : '' };
     });
     var html = '';
     for(var i=0;i<pickRows.length;i++){
@@ -2180,7 +2187,7 @@
       html += '<label class="pick-row">' +
         '<input type="checkbox" data-i="' + i + '"' + (pickRows[i].checked ? ' checked' : '') + '>' +
         '<span class="pick-ip" title="' + esc(x.h) + ':' + x.p + '">' + esc(x.h) + ':' + x.p + '</span>' +
-        '<span class="pick-stat2"><span class="pick-open' + ((typeof x.open === 'number' && x.open > 0) ? '' : ' miss') + '">' + fmtOpen(x) + '</span>' +
+        '<span class="pick-stat2"><span class="pick-open' + ((typeof x.open === 'number' && x.open > 0) ? (x.open >= 2000 ? ' slow' : '') : ' miss') + '">' + fmtOpen(x) + '</span>' +
         '<span class="pick-ms">' + fmtMs(x.ms) + 'ms</span></span>' +
         '<select class="pick-cdn" data-i="' + i + '" disabled>' +
           '<option value="">直连</option><option value="direct_clean">直连去广告</option><option value="sg">SG</option><option value="nl">NL</option><option value="nl2">NL2</option><option value="sg_clean">SG去广告</option><option value="bot">BOT</option>' +
@@ -2740,21 +2747,50 @@
       if(!refined.length) throw new Error('no-result');
       refined.sort(function(a,b){ return a.ms - b.ms; });
 
-      // 开页速度实测：对精测前 12 名逐个模拟浏览器开页（主页 + 4 个子资源并行），测“打开网页零点几秒”
-      var openPool = refined.slice(0, Math.min(12, refined.length));
-      for(var oi=0; oi<openPool.length; oi++){
-        var ox = openPool[oi];
-        setProgress(0.8 + 0.2 * (oi / openPool.length));
-        statusEl.textContent = '正在实测开页速度 ' + (oi + 1) + '/' + openPool.length + ' · ' + ox.h + ':' + ox.p;
-        var osSamples = [];
-        for(var osi=0; osi<2; osi++){
-          var openMs = await probePageOpen(ox.h, ox.p, 4000);
-          if(openMs != null) osSamples.push(openMs);
+      // 真实链路开页实测：走完整节点（含当前 ProxyIP/出口）打开网页主页 + 3 路并行静态资源
+      // 规则：开页 <2000ms 的才自动勾选（最多 10 个），>=2s 或超时排后且不勾选
+      var openPool = refined.slice(0, Math.min(20, refined.length));
+      var licForOpen = (license && license.bound_code) || (saved && saved.code) || '';
+      if(openPool.length && licForOpen){
+        var woUrls = [];
+        var addWo = function(u){ if(u && woUrls.indexOf(u) < 0) woUrls.push(u); };
+        addWo(apiUrl('/api/webopen'));
+        addWo('https://cf.onkkcc2027.ccwu.cc/api/webopen');
+        addWo('https://onkhay-share.vercel.app/api/webopen');
+        setProgress(0.8);
+        statusEl.textContent = '正在走真实节点测网页浏览速度（只留 2 秒以内）…';
+        var woBody = JSON.stringify({
+          lic: licForOpen, cdn: pickCdnMode, proxyip: proxyParamValue(),
+          items: openPool.map(function(x){ return { h:x.h, p:x.p }; })
+        });
+        var woMap = null;
+        for(var wui=0; wui<woUrls.length && !woMap; wui++){
+          var wctl = new AbortController();
+          var wtimer = setTimeout(function(){ try{ wctl.abort(); }catch(e){} }, 65000);
+          try{
+            var wr = await fetch(woUrls[wui], { method:'POST', headers:{'Content-Type':'application/json'}, body:woBody, signal:wctl.signal });
+            clearTimeout(wtimer);
+            if(wr.ok){
+              var wj = await wr.json();
+              if(wj && wj.ok && wj.results){
+                woMap = {};
+                for(var wi=0; wi<wj.results.length; wi++){
+                  var rr = wj.results[wi];
+                  woMap[String(rr.h) + ':' + String(rr.p)] = rr;
+                }
+              }
+            }
+          }catch(we){ try{ clearTimeout(wtimer); }catch(e2){} }
         }
-        if(osSamples.length){
-          var bestOpen = Math.min.apply(null, osSamples);
-          ox.open = Math.max(1, Math.round(bestOpen / 10) * 10);
+        if(woMap){
+          for(var oki=0; oki<openPool.length; oki++){
+            var ox2 = openPool[oki];
+            var hit = woMap[ox2.h + ':' + ox2.p];
+            ox2.open = (hit && typeof hit.open_ms === 'number' && hit.open_ms > 0) ? Math.round(hit.open_ms) : null;
+          }
         }
+      }else if(!licForOpen){
+        for(var noli=0; noli<openPool.length; noli++) openPool[noli].open = null;
       }
       setProgress(1);
       var results = refined.slice().sort(function(a,b){ return pickSortKey(a) - pickSortKey(b); });
@@ -2766,12 +2802,13 @@
       renderPick(results);
       renderRank(results.slice(0, 10), false, selectedCC);
       statTested.textContent = total;
-      statAvail.textContent = Math.min(10, results.length);
+      var checkedNow = 0;
+      for(var ci=0; ci<pickRows.length; ci++) if(pickRows[ci].checked) checkedNow++;
+      statAvail.textContent = checkedNow;
       statAvailLabel.textContent = '已选';
-      var hasOpen = results.some(function(x){ return typeof x.open === 'number' && x.open > 0; });
-      if(hasOpen){
-        var firstOpen = results.filter(function(x){ return typeof x.open === 'number' && x.open > 0; })[0];
-        statFast.textContent = fmtOpen(firstOpen);
+      var fastOpenArr = results.filter(function(x){ return typeof x.open === 'number' && x.open > 0 && x.open < 2000; });
+      if(fastOpenArr.length){
+        statFast.textContent = fmtOpen(fastOpenArr[0]);
         if(statFastLabel) statFastLabel.textContent = '最快开页';
       }else{
         statFast.textContent = fmtMs(results[0].ms) + 'ms';
@@ -2782,9 +2819,13 @@
       ytResults.innerHTML = '';
       ytBtn.disabled = true;
       ytBtn.textContent = '开始检测';
-      var minMsAll = Math.min.apply(null, results.map(function(x){ return x.ms; }));
-      setState('done', '测速完成 · ' + (hasOpen ? '最快开页 ' + statFast.textContent + ' · ' : '') + '延迟最低 ' + fmtMs(minMsAll) + 'ms · 请选择 IP 和 CDN');
-      toast('已测速，选择要使用的 IP 和 CDN');
+      if(fastOpenArr.length){
+        setState('done', '测速完成 · 开页2秒内 ' + fastOpenArr.length + ' 个 · 最快开页 ' + fmtOpen(fastOpenArr[0]) + ' · 已自动勾选 ' + checkedNow + ' 个');
+        toast('已按开页 <2 秒优选并勾选 ' + checkedNow + ' 个');
+      }else{
+        setState('done', '测速完成 · 没有开页在 2 秒内的节点（≥2s 已排后不选），建议换地区或来源重测');
+        toast('没有开页在 2 秒内的节点，请换地区或来源重测');
+      }
     }catch(e){
       console.error(e);
       setProgress(0);
