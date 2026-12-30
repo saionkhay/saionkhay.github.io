@@ -731,6 +731,7 @@
       <button type="button" class="source-chip" data-src="5">天诚 4</button>
       <button type="button" class="source-chip" data-src="4">CF 官方</button>
       <button type="button" class="source-chip" data-src="6">干净的IP</button>
+      <button type="button" class="source-chip" data-src="7">CF Next</button>
     </div>
   </section>
 
@@ -1272,7 +1273,7 @@
   var selectedSrc = '1';
   try{
     var savedSrc = localStorage.getItem('cfshare_src');
-    if(savedSrc === '2' || savedSrc === '3' || savedSrc === '4' || savedSrc === '5' || savedSrc === '6') selectedSrc = savedSrc;
+    if(savedSrc === '2' || savedSrc === '3' || savedSrc === '4' || savedSrc === '5' || savedSrc === '6' || savedSrc === '7') selectedSrc = savedSrc;
   }catch(e){}
   var saved = loadStore();
   var selectedCC = 'ALL';
@@ -1885,7 +1886,7 @@
       });
     }
   }
-  function sourceName(src){ if(src === '6') return '干净的IP'; if(src === '5') return '天诚 4'; if(src === '4') return 'CF 官方'; if(src === '3') return 'Gslege'; if(src === '2') return '天诚 2'; return '天诚 1'; }
+  function sourceName(src){ if(src === '7') return 'CF Next'; if(src === '6') return '干净的IP'; if(src === '5') return '天诚 4'; if(src === '4') return 'CF 官方'; if(src === '3') return 'Gslege'; if(src === '2') return '天诚 2'; return '天诚 1'; }
   function syncSourceChips(){
     if(!sourceBar) return;
     var chips = sourceBar.querySelectorAll('.source-chip');
