@@ -789,12 +789,12 @@
   <section class="card pick-card" id="proxyCard" hidden>
     <div class="pick-head">
       <h2>ProxyIP 反代</h2>
-      <span class="pick-note" id="proxyStatus">默认 ProxyIP.CMLiussss.net</span>
+      <span class="pick-note" id="proxyStatus">默认 pp.onkkcc2027.ccwu.cc</span>
     </div>
     <p class="pick-note">场景一：访问 YouTube / Google 等非 Cloudflare CDN 站点，Worker 直接访问，落地 IP 由所选优选 IP 决定，不需要 ProxyIP。<br>访问 Cloudflare 托管站点时直连失败会自动走 ProxyIP 中转；默认自动选择全球 ProxyIP，需要换地区可手动选择。</p>
     <div class="proxy-row">
       <select id="proxyMode" aria-label="ProxyIP 模式">
-        <option value="auto">自动（全球）：ProxyIP.CMLiussss.net</option>
+        <option value="auto">自动（全球）：pp.onkkcc2027.ccwu.cc</option>
         <optgroup label="手动选择 ProxyIP 地区">
           <option value="hk">香港：ProxyIP.HK.CMLiussss.net</option>
           <option value="sg">新加坡：ProxyIP.SG.CMLiussss.net</option>
@@ -815,9 +815,9 @@
         <option value="off">关闭 ProxyIP</option>
         <option value="custom">自定义 ProxyIP</option>
       </select>
-      <input id="proxyCustom" type="text" placeholder="ProxyIP.CMLiussss.net 或 IP:端口" hidden>
+      <input id="proxyCustom" type="text" placeholder="pp.onkkcc2027.ccwu.cc 或 IP:端口" hidden>
     </div>
-    <p class="pick-note" id="proxyNote">默认自动=全球 ProxyIP.CMLiussss.net；仅对「直连 / 不使用 CDN」节点生效，非 Cloudflare 站点仍走所选优选 IP 直连。</p>
+    <p class="pick-note" id="proxyNote">默认自动=全球 pp.onkkcc2027.ccwu.cc；仅对「直连 / 不使用 CDN」节点生效，非 Cloudflare 站点仍走所选优选 IP 直连。</p>
   </section>
 
   <section class="card pick-card" id="pickCard" hidden>
@@ -1063,7 +1063,7 @@
   };
 
   var PROXY_STORE = 'cfshare_proxyip_v1';
-  var PROXY_GLOBAL = 'ProxyIP.CMLiussss.net';
+  var PROXY_GLOBAL = 'pp.onkkcc2027.ccwu.cc';
   var PROXY_REGIONS = {
     hk: { label: '香港', host: 'ProxyIP.HK.CMLiussss.net' },
     sg: { label: '新加坡', host: 'ProxyIP.SG.CMLiussss.net' },
@@ -2336,7 +2336,7 @@
       if(proxyCfg.mode === 'off') proxyNoteEl.textContent = '已关闭 ProxyIP：Cloudflare 托管站点可能无法访问；YouTube/Google 等非 Cloudflare 站点不受影响。';
       else if(PROXY_REGIONS[proxyCfg.mode]) proxyNoteEl.textContent = '当前手动指定：' + PROXY_REGIONS[proxyCfg.mode].label + '（' + PROXY_REGIONS[proxyCfg.mode].host + '）；仅对「直连 / 不使用 CDN」节点生效。';
       else if(proxyCfg.mode === 'custom') proxyNoteEl.textContent = '当前自定义 ProxyIP：' + (String(proxyCfg.value || '').trim() || '未填写') + '；仅对「直连 / 不使用 CDN」节点生效。';
-      else proxyNoteEl.textContent = '当前自动=全球 ProxyIP.CMLiussss.net；需要换地区可在下拉里手动选择（香港/新加坡/日本/美国/荷兰等）。';
+      else proxyNoteEl.textContent = '当前自动=全球 pp.onkkcc2027.ccwu.cc；需要换地区可在下拉里手动选择（香港/新加坡/日本/美国/荷兰等）。';
     }
   }
   function saveProxyCfg(){
@@ -2350,7 +2350,7 @@
   if(proxyModeEl){
     proxyModeEl.addEventListener('change', function(){
       proxyCfg.mode = proxyModeEl.value;
-      if(proxyCfg.mode === 'custom' && !proxyCfg.value) proxyCfg.value = 'ProxyIP.CMLiussss.net';
+      if(proxyCfg.mode === 'custom' && !proxyCfg.value) proxyCfg.value = 'pp.onkkcc2027.ccwu.cc';
       syncProxyUI();
       saveProxyCfg();
     });
