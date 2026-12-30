@@ -354,8 +354,15 @@
   .pick-row{display:flex;align-items:center;gap:7px;padding:8px 0;border-bottom:1px solid var(--line-soft);font-size:11.5px}
   .pick-row:last-child{border-bottom:0}
   .pick-row input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px;flex:none}
-  .pick-ip{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#d5e3ff;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+  .pick-ip{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#d5e3ff;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font-size:11px}
   .pick-ms{color:var(--muted);font-size:10px;flex:none;font-variant-numeric:tabular-nums}
+  .pick-open{color:#7fd9ec;font-size:11px;font-weight:700;flex:none;font-variant-numeric:tabular-nums}
+  .pick-open.miss{color:var(--muted);font-weight:400}
+  .pick-stat2{display:flex;flex-direction:column;align-items:flex-end;gap:1px;flex:none;min-width:44px}
+  .pick-stat2 .pick-ms{font-size:9.5px}
+  .pick-sort{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:var(--muted);flex-wrap:wrap}
+  .mini-btn.on{border-color:rgba(0,229,255,.6)!important;color:#7fd9ec;background:rgba(0,229,255,.12)!important}
+  .rank-open{color:#7fd9ec;font-weight:700;margin-right:8px}
   .pick-cdn{background:rgba(8,16,34,.72);border:1px solid rgba(255,255,255,.14);color:#d5e3ff;border-radius:8px;padding:4px 5px;font-size:10px;flex:none}
   .pick-cdn:disabled{opacity:.5}
 
@@ -757,7 +764,7 @@
   <section class="stats" id="stats" hidden>
     <div class="stat"><b id="statTested">0</b><span>候选节点</span></div>
     <div class="stat"><b id="statAvail">0</b><span id="statAvailLabel">可用</span></div>
-    <div class="stat"><b id="statFast">—</b><span>最快延迟</span></div>
+    <div class="stat"><b id="statFast">—</b><span id="statFastLabel">最快延迟</span></div>
   </section>
 
   <section class="card pick-card" id="cdnCard" hidden>
@@ -819,9 +826,15 @@
     </div>
     <div class="pick-tools">
       <label>使用前 <input id="pickCount" type="number" min="1" value="10"> 个</label>
-      <button type="button" class="mini-btn" id="pickTopBtn">按延迟选前 N 个</button>
+      <button type="button" class="mini-btn" id="pickTopBtn">按当前排序选前 N 个</button>
       <button type="button" class="mini-btn" id="pickAllBtn">全选</button>
       <button type="button" class="mini-btn" id="pickNoneBtn">清空</button>
+      <div class="pick-sort">
+        <span>排序：</span>
+        <button type="button" class="mini-btn on" id="pickSortOpenBtn">开页速度（反应快）</button>
+        <button type="button" class="mini-btn" id="pickSortMsBtn">延迟 ms</button>
+      </div>
+      <p class="pick-note" style="margin:6px 0 0">开页 = 模拟浏览器打开一个网页（主页 + 4 个资源并行加载）的实测耗时；ms = 连接握手延迟。</p>
     </div>
     <div class="pick-list" id="pickList"></div>
     </section>
@@ -1088,7 +1101,7 @@
   var orb = $('#orb'), ring = $('#ring'), orbText = $('#orbText'), orbSub = $('#orbSub'), orbIcon = $('#orbIcon');
   var statusEl = $('#status'), statsEl = $('#stats'), subCard = $('#subCard'), rankCard = $('#rankCard');
   var qrBox = $('#qr'), subUrlEl = $('#subUrl'), rankList = $('#rankList'), rankTitle = $('#rankTitle');
-  var statTested = $('#statTested'), statAvail = $('#statAvail'), statFast = $('#statFast');
+  var statTested = $('#statTested'), statAvail = $('#statAvail'), statFast = $('#statFast'), statFastLabel = $('#statFastLabel');
   var statAvailLabel = $('#statAvailLabel');
   var ytCard = $('#ytCard'), ytBtn = $('#ytBtn'), ytResults = $('#ytResults');
   var ytImportBtn = $('#ytImportBtn');
@@ -1108,7 +1121,7 @@
   var proxyCard = $('#proxyCard'), proxyModeEl = $('#proxyMode'), proxyCustomEl = $('#proxyCustom'), proxyStatusEl = $('#proxyStatus'), proxyNoteEl = $('#proxyNote');
   var pickList = $('#pickList'), pickCountText = $('#pickCountText'), pickCountInput = $('#pickCount'), pickConfirmBtn = null;
   var actionCard = $('#actionCard'), actionCount = $('#actionCount'), directImportBtn = $('#directImportBtn'), ytStartBtn = $('#ytStartBtn');
-  var speedResults = [], pickRows = [], pickTotal = 0, pickCdnMode = 'direct';
+  var speedResults = [], pickRows = [], pickTotal = 0, pickCdnMode = 'direct', pickSortMode = 'open';
   var CF_PORTS = {443:1, 2053:1, 2083:1, 2087:1, 2096:1, 8443:1};
   var checkTested = 0;
   var checkAvailable = 0;
@@ -2130,17 +2143,38 @@
     if(caNote) caNote.hidden = !(mode === 'direct_clean' || mode === 'sg_clean' || mode === 'custom');
     updatePickCount();
   }
-  function renderPick(results){
-    speedResults = results.slice().sort(function(a,b){ return a.ms - b.ms; });
+  function pickSortKey(x){
+    if(pickSortMode === 'open') return (typeof x.open === 'number' && x.open > 0) ? x.open : 999999 + (x.ms || 0);
+    return (typeof x.ms === 'number' && x.ms > 0) ? x.ms : 999999;
+  }
+  function fmtOpen(x){
+    return (typeof x.open === 'number' && x.open > 0) ? (x.open / 1000).toFixed(2) + 's' : '—';
+  }
+  function syncSortButtons(){
+    var b1 = $('#pickSortOpenBtn'), b2 = $('#pickSortMsBtn');
+    if(b1) b1.classList.toggle('on', pickSortMode === 'open');
+    if(b2) b2.classList.toggle('on', pickSortMode !== 'open');
+  }
+  function renderPick(results, keepSel){
+    var prev = null;
+    if(keepSel){
+      prev = {};
+      for(var p=0;p<pickRows.length;p++) prev[pickRows[p].x.h + ':' + pickRows[p].x.p] = pickRows[p];
+    }
+    speedResults = results.slice().sort(function(a,b){ return pickSortKey(a) - pickSortKey(b); });
     var def = Math.min(10, speedResults.length);
-    pickRows = speedResults.map(function(x, i){ return { x:x, checked:i < def, cdn:'' }; });
+    pickRows = speedResults.map(function(x, i){
+      var old = prev && prev[x.h + ':' + x.p];
+      return { x:x, checked: old ? old.checked : (i < def), cdn: old ? old.cdn : '' };
+    });
     var html = '';
     for(var i=0;i<pickRows.length;i++){
       var x = pickRows[i].x;
       html += '<label class="pick-row">' +
         '<input type="checkbox" data-i="' + i + '"' + (pickRows[i].checked ? ' checked' : '') + '>' +
-        '<span class="pick-ip">' + esc(x.h) + ':' + x.p + '</span>' +
-        '<span class="pick-ms">' + fmtMs(x.ms) + 'ms</span>' +
+        '<span class="pick-ip" title="' + esc(x.h) + ':' + x.p + '">' + esc(x.h) + ':' + x.p + '</span>' +
+        '<span class="pick-stat2"><span class="pick-open' + ((typeof x.open === 'number' && x.open > 0) ? '' : ' miss') + '">' + fmtOpen(x) + '</span>' +
+        '<span class="pick-ms">' + fmtMs(x.ms) + 'ms</span></span>' +
         '<select class="pick-cdn" data-i="' + i + '" disabled>' +
           '<option value="">直连</option><option value="direct_clean">直连去广告</option><option value="sg">SG</option><option value="nl">NL</option><option value="nl2">NL2</option><option value="sg_clean">SG去广告</option><option value="bot">BOT</option>' +
         '</select>' +
@@ -2168,6 +2202,7 @@
     if(directImportBtn) directImportBtn.disabled = false;
     if(ytStartBtn) ytStartBtn.disabled = false;
     setPickCdnMode('direct');
+    syncSortButtons();
     updatePickCount();
   }
   function applyPickTop(n){
@@ -2198,7 +2233,7 @@
     statTested.textContent = pickTotal;
     statAvail.textContent = selected.length;
     statAvailLabel.textContent = '已选';
-    statFast.textContent = fmtMs(selected[0].ms) + 'ms';
+    statFast.textContent = fmtMs(selected[0].ms) + 'ms'; if(statFastLabel) statFastLabel.textContent = '最快延迟';
     statsEl.hidden = false;
     ytCard.hidden = false;
     ytBtn.disabled = false;
@@ -2219,7 +2254,7 @@
     checkRanking = selected.map(function(x){ return {h:x.h,p:x.p,ms:x.ms,cc:x.cc||'',cdn:x.cdn,clean:true}; });
     checkTested = pickTotal; checkAvailable = speedResults.length; checkCleanCount = selected.length;
     statTested.textContent = pickTotal; statAvail.textContent = selected.length; statAvailLabel.textContent = '已选';
-    statFast.textContent = fmtMs(selected[0].ms) + 'ms'; statsEl.hidden = false;
+    statFast.textContent = fmtMs(selected[0].ms) + 'ms'; if(statFastLabel) statFastLabel.textContent = '最快延迟'; statsEl.hidden = false;
     renderRank(checkRanking, false, selectedCC);
     directImportBtn.disabled = true; ytStartBtn.disabled = true;
     directImportBtn.textContent = '导入中…';
@@ -2332,6 +2367,16 @@
   }
   if(pickConfirmBtn) pickConfirmBtn.addEventListener('click', confirmPick);
   if($('#pickTopBtn')) $('#pickTopBtn').addEventListener('click', function(){ applyPickTop(pickCountInput ? pickCountInput.value : 10); });
+  if($('#pickSortOpenBtn')) $('#pickSortOpenBtn').addEventListener('click', function(){
+    if(pickSortMode === 'open') return;
+    pickSortMode = 'open';
+    if(speedResults.length) renderPick(speedResults, true); else syncSortButtons();
+  });
+  if($('#pickSortMsBtn')) $('#pickSortMsBtn').addEventListener('click', function(){
+    if(pickSortMode !== 'open') return;
+    pickSortMode = 'ms';
+    if(speedResults.length) renderPick(speedResults, true); else syncSortButtons();
+  });
   if($('#pickAllBtn')) $('#pickAllBtn').addEventListener('click', function(){
     for(var i=0;i<pickRows.length;i++) pickRows[i].checked = true;
     if(pickList) pickList.querySelectorAll('input[type=checkbox]').forEach(function(cb){ cb.checked = true; });
@@ -2424,6 +2469,47 @@
     });
   }
 
+  // 模拟浏览器打开网页：主页请求 + 4 个静态资源并行加载，返回从发起到全部完成的耗时（毫秒）
+  function probePageOpen(host, port, timeoutMs){
+    var limit = timeoutMs || 4000;
+    var base = 'https://' + fmtHost(host) + ':' + port;
+    var stamp = Date.now().toString(36) + Math.random().toString(36).slice(2);
+    function one(path, lim){
+      return new Promise(function(resolve){
+        var ctrl = new AbortController();
+        var t0 = performance.now();
+        var settled = false;
+        var timer = setTimeout(function(){
+          if(settled) return; settled = true;
+          try{ ctrl.abort(); }catch(e){}
+          resolve(null);
+        }, lim);
+        fetch(base + path, {
+          mode:'no-cors', cache:'no-store', credentials:'omit',
+          referrerPolicy:'no-referrer', signal: ctrl.signal
+        }).then(function(){
+          if(settled) return; settled = true; clearTimeout(timer);
+          resolve(Math.max(1, performance.now() - t0));
+        }).catch(function(){
+          if(settled) return;
+          var dt = performance.now() - t0;
+          var aborted = ctrl.signal && ctrl.signal.aborted;
+          settled = true; clearTimeout(timer);
+          resolve(aborted ? null : Math.max(1, dt));
+        });
+      });
+    }
+    var tStart = performance.now();
+    return one('/?__po_main=' + stamp, limit).then(function(mainMs){
+      if(mainMs == null) return null;
+      var subs = [];
+      for(var i=0;i<4;i++) subs.push(one('/?__po_sub=' + i + '&__po_r=' + stamp, Math.min(limit, 3000)));
+      return Promise.all(subs).then(function(){
+        return Math.max(1, performance.now() - tStart);
+      });
+    });
+  }
+
   function renderRank(rows, testing, cc){
     var prefix = (cc && cc !== 'ALL') ? regionLabel(cc) + ' · ' : '';
     rankTitle.textContent = testing ? (prefix ? prefix + '实时排行' : '实时排行（测试中）') : (prefix ? prefix + '延迟排行' : '今日延迟排行');
@@ -2443,7 +2529,7 @@
           '<span class="rank-no">' + (k + 1) + '</span>' +
           '<span class="rank-host">' + esc(x.h) + '<span class="rank-port">:' + x.p + '</span></span>' +
           (x.subscribed ? '<span class="rank-tag">订阅</span>' : (x.pending ? '<span class="rank-tag pending">待测</span>' : (x.clean ? '<span class="rank-tag clean">干净</span>' : (x.checked ? '<span class="rank-tag bad">未通过</span>' : '')))) +
-          '<span class="rank-ms">' + fmtMs(x.ms) + '<small>ms</small></span>' +
+          '<span class="rank-ms">' + ((typeof x.open === 'number' && x.open > 0) ? '<span class="rank-open">' + fmtOpen(x) + '</span>' : '') + fmtMs(x.ms) + '<small>ms</small></span>' +
         '</div>' +
         '<div class="rank-bar"><i style="width:' + w + '%"></i></div>' +
       '</div>';
@@ -2516,7 +2602,7 @@
     var hasSelected = (typeof rec.cleanCount === 'number');
     statAvail.textContent = hasSelected ? rec.cleanCount : avail;
     statAvailLabel.textContent = hasSelected ? '已选' : '可用';
-    statFast.textContent = items.length ? fmtMs(items[0].ms) + 'ms' : '—';
+    statFast.textContent = items.length ? fmtMs(items[0].ms) + 'ms' : '—'; if(statFastLabel) statFastLabel.textContent = '最快延迟';
     statsEl.hidden = false;
 
     var subMap = {};
@@ -2603,7 +2689,7 @@
             coarse.push({ h: it.h, p: it.p, ms: Math.round(ms * 10) / 10, cc: it.cc || '', raw: ms, samples: [ms] });
           }
           if(done === total || done % 4 === 0){
-            setProgress(done / total * 0.55);
+            setProgress(done / total * 0.45);
             statusEl.textContent = '正在初筛节点 ' + done + '/' + total + ' · 可用 ' + coarse.length + ' 个';
           }
         }
@@ -2625,7 +2711,7 @@
       renderRank([], true, selectedCC);
       for(var ri=0; ri<refineList.length; ri++){
         var rx = refineList[ri];
-        setProgress(0.55 + 0.45 * (ri / refineList.length));
+        setProgress(0.45 + 0.35 * (ri / refineList.length));
         statusEl.textContent = '正在逐个精准复测 ' + (ri + 1) + '/' + refineList.length + ' · ' + rx.h + ':' + rx.p;
         await probe(rx.h, rx.p); // 预热，丢掉首次握手抖动
         var samples = [];
@@ -2642,29 +2728,55 @@
         }
         refined.sort(function(a,b){ return a.ms - b.ms; });
         renderRank(refined.slice(0, 10), true, selectedCC);
-        setProgress(0.55 + 0.45 * ((ri + 1) / refineList.length));
+        setProgress(0.45 + 0.35 * ((ri + 1) / refineList.length));
       }
       if(!refined.length) throw new Error('no-result');
       refined.sort(function(a,b){ return a.ms - b.ms; });
-      setProgress(1);
-      var results = refined;
 
-      speedResults = results.slice().sort(function(a,b){ return a.ms - b.ms; });
+      // 开页速度实测：对精测前 12 名逐个模拟浏览器开页（主页 + 4 个子资源并行），测“打开网页零点几秒”
+      var openPool = refined.slice(0, Math.min(12, refined.length));
+      for(var oi=0; oi<openPool.length; oi++){
+        var ox = openPool[oi];
+        setProgress(0.8 + 0.2 * (oi / openPool.length));
+        statusEl.textContent = '正在实测开页速度 ' + (oi + 1) + '/' + openPool.length + ' · ' + ox.h + ':' + ox.p;
+        var osSamples = [];
+        for(var osi=0; osi<2; osi++){
+          var openMs = await probePageOpen(ox.h, ox.p, 4000);
+          if(openMs != null) osSamples.push(openMs);
+        }
+        if(osSamples.length){
+          var bestOpen = Math.min.apply(null, osSamples);
+          ox.open = Math.max(1, Math.round(bestOpen / 10) * 10);
+        }
+      }
+      setProgress(1);
+      var results = refined.slice().sort(function(a,b){ return pickSortKey(a) - pickSortKey(b); });
+
+      speedResults = results.slice();
       pickTotal = total;
       checkItems = [];
       checkRanking = [];
-      renderPick(speedResults);
-      renderRank(speedResults.slice(0, 10), false, selectedCC);
+      renderPick(results);
+      renderRank(results.slice(0, 10), false, selectedCC);
       statTested.textContent = total;
-      statAvail.textContent = Math.min(10, speedResults.length);
+      statAvail.textContent = Math.min(10, results.length);
       statAvailLabel.textContent = '已选';
-      statFast.textContent = fmtMs(speedResults[0].ms) + 'ms';
+      var hasOpen = results.some(function(x){ return typeof x.open === 'number' && x.open > 0; });
+      if(hasOpen){
+        var firstOpen = results.filter(function(x){ return typeof x.open === 'number' && x.open > 0; })[0];
+        statFast.textContent = fmtOpen(firstOpen);
+        if(statFastLabel) statFastLabel.textContent = '最快开页';
+      }else{
+        statFast.textContent = fmtMs(results[0].ms) + 'ms';
+        if(statFastLabel) statFastLabel.textContent = '最快延迟';
+      }
       statsEl.hidden = false;
       ytCard.hidden = true;
       ytResults.innerHTML = '';
       ytBtn.disabled = true;
       ytBtn.textContent = '开始检测';
-      setState('done', '测速完成 · 请选择 IP 和 CDN');
+      var minMsAll = Math.min.apply(null, results.map(function(x){ return x.ms; }));
+      setState('done', '测速完成 · ' + (hasOpen ? '最快开页 ' + statFast.textContent + ' · ' : '') + '延迟最低 ' + fmtMs(minMsAll) + 'ms · 请选择 IP 和 CDN');
       toast('已测速，选择要使用的 IP 和 CDN');
     }catch(e){
       console.error(e);
