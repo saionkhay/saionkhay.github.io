@@ -957,6 +957,7 @@
   }
   addApiCandidate(API_BASE);
   addApiCandidate('https://cf.onkkcc2027.ccwu.cc');
+  addApiCandidate('https://onkhay-share.vercel.app');
   addApiCandidate('https://nl.onkkcc2027.ccwu.cc');
   addApiCandidate('https://share-79d.pages.dev');
   var isStaticHost = /(^|\.)github\.io$/.test(location.hostname) || /(^|\.)vercel\.app$/.test(location.hostname);
@@ -974,7 +975,7 @@
       }
       API_CANDIDATES.forEach(function(base){
         var ctl = new AbortController(); ctrls.push(ctl);
-        var timer = setTimeout(function(){ try{ ctl.abort(); }catch(e){} if(done) return; pending--; if(pending <= 0) finish(null); }, 2500);
+        var timer = setTimeout(function(){ try{ ctl.abort(); }catch(e){} if(done) return; pending--; if(pending <= 0) finish(null); }, 4000);
         fetch((base || '') + '/api/iplist?src=4&probe=1', { cache:'no-store', signal: ctl.signal }).then(function(r){
           clearTimeout(timer);
           if(done) return;
@@ -1025,7 +1026,7 @@
     for(var i=0; i<bases.length; i++){
       var base = bases[i];
       var ctl = new AbortController();
-      var timer = setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 5000);
+      var timer = setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 4500);
       var opts = {};
       if(init){ for(var k in init) opts[k] = init[k]; }
       opts.signal = ctl.signal;
@@ -1041,6 +1042,11 @@
         var respCt = String(r.headers.get('content-type') || '').toLowerCase();
         if(respCt.indexOf('text/html') >= 0 || (base === '' && API_BASE !== '' && (r.status === 404 || r.status === 405))){
           lastErr = new Error('HTTP ' + r.status + ' HTML');
+          continue;
+        }
+        var reqMethod = String((opts && opts.method) || 'GET').toUpperCase();
+        if(reqMethod === 'GET' && !r.ok && r.status >= 500){
+          lastErr = new Error('HTTP ' + r.status);
           continue;
         }
         if(base !== API_BASE){ API_BASE = base; SUB_ORIGIN = API_BASE || location.origin; }
@@ -1259,7 +1265,7 @@
   var YT_STATUS = YT_SG + '/status/';
   var SPEED_BASE = apiUrl('/api/speed');
   var SYS_NL = 'https://nl-vps.onkkcc2027.ccwu.cc/api/sysinfo';
-  var SYS_URLS = [apiUrl('/api/sysinfo'), 'https://cf.onkkcc2027.ccwu.cc/api/sysinfo', SYS_NL, 'https://share-79d.pages.dev/api/sysinfo'];
+  var SYS_URLS = [apiUrl('/api/sysinfo'), 'https://cf.onkkcc2027.ccwu.cc/api/sysinfo', 'https://onkhay-share.vercel.app/api/sysinfo', SYS_NL, 'https://nl.onkkcc2027.ccwu.cc/api/sysinfo', 'https://share-79d.pages.dev/api/sysinfo'];
   var CIRC = 2 * Math.PI * 92;
   var listCaches = {}, listPromises = {};
   var busy = false;
@@ -1987,7 +1993,7 @@
       }
       list.forEach(function(url){
         var ctl = new AbortController(); ctrls.push(ctl);
-        var timer = setTimeout(function(){ try{ ctl.abort(); }catch(e){} if(!done){ pending--; if(pending <= 0) finish(null); } }, 2500);
+        var timer = setTimeout(function(){ try{ ctl.abort(); }catch(e){} if(!done){ pending--; if(pending <= 0) finish(null); } }, 4000);
         fetch(url, { cache:'no-store', signal:ctl.signal }).then(function(r){
           if(!r.ok) return null;
           return r.json();
