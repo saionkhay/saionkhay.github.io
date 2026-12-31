@@ -3395,12 +3395,7 @@
       if(!allowed){
         setState('idle', licenseStatus === 'expired' ? '密钥已过期，请输入新密钥续费' : '请输入访问密钥后开始测速');
       }else if(!sameDay){
-        if(saved && saved.code){
-          setState('idle', '新的一天，正在自动更新你的节点…');
-          setTimeout(function(){ runTest(true); }, 900);
-        }else{
-          updateIdleHint();
-        }
+        updateIdleHint();
       }
     }catch(e){
       if(!listCaches[selectedSrc]){
