@@ -331,6 +331,503 @@
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
 
+<script>
+(async function(){
+  'use strict';
+  document.addEventListener('gesturestart', function(e){ if(e.cancelable) e.preventDefault(); }, {passive:false});
+  (function(){
+    var lastTouchEnd = 0;
+    document.addEventListener('touchend', function(e){
+      var now = Date.now();
+      if(now - lastTouchEnd <= 300 && e.cancelable){ e.preventDefault(); }
+      lastTouchEnd = now;
+    }, {passive:false});
+  })();
+  var API_BASE = String(window.__ADMIN_API_BASE__ || '').replace(/\/+$/, '');
+  var API_CANDIDATES = [];
+  function addApiCandidate(u){
+    u = String(u == null ? '' : u).replace(/\/+$/, '');
+    if(API_CANDIDATES.indexOf(u) < 0) API_CANDIDATES.push(u);
+  }
+  addApiCandidate(API_BASE);
+  addApiCandidate('https://cf.onkkcc2027.ccwu.cc');
+  addApiCandidate('https://onkhay-share.vercel.app');
+  addApiCandidate('https://nl.onkkcc2027.ccwu.cc');
+  addApiCandidate('https://share-79d.pages.dev');
+  var isStaticHost = /(^|\.)github\.io$/.test(location.hostname) || /(^|\.)vercel\.app$/.test(location.hostname);
+  if(!isStaticHost) addApiCandidate('');
+  async function resolveApiBase(){
+    return await new Promise(function(resolve){
+      var pending = API_CANDIDATES.length, done = false, ctrls = [];
+      if(!pending){ resolve(); return; }
+      function finish(base){
+        if(done) return;
+        done = true;
+        if(base !== null && base !== undefined) API_BASE = base;
+        for(var i=0;i<ctrls.length;i++){ try{ ctrls[i].abort(); }catch(e){} }
+        resolve();
+      }
+      API_CANDIDATES.forEach(function(base){
+        var ctl = new AbortController(); ctrls.push(ctl);
+        var timer = setTimeout(function(){ try{ ctl.abort(); }catch(e){} if(done) return; pending--; if(pending <= 0) finish(null); }, 4000);
+        fetch((base || '') + '/api/iplist?src=4&probe=1', { cache:'no-store', signal: ctl.signal }).then(function(r){
+          clearTimeout(timer);
+          if(done) return;
+          if(!r || !r.ok){ pending--; if(pending <= 0) finish(null); return; }
+          var ct = String(r.headers.get('content-type') || '').toLowerCase();
+          if(ct.indexOf('text/html') >= 0){ pending--; if(pending <= 0) finish(null); return; }
+          return r.text().then(function(t){
+            if(done) return;
+            if(String(t || '').trim().charAt(0) === '<'){ pending--; if(pending <= 0) finish(null); return; }
+            finish(base);
+          }).catch(function(){
+            if(done) return;
+            pending--; if(pending <= 0) finish(null);
+          });
+        }).catch(function(){
+          clearTimeout(timer);
+          if(done) return;
+          pending--; if(pending <= 0) finish(null);
+        });
+      });
+    });
+  }
+  await resolveApiBase();
+  var SUB_ORIGIN = API_BASE || location.origin;
+
+  var nativeFetch = window.fetch.bind(window);
+  window.fetch = async function(input, init){
+    var url = typeof input === 'string' ? input : ((input && input.url) || '');
+    var rest = null;
+    if(API_BASE && url.indexOf(API_BASE) === 0){
+      rest = url.slice(API_BASE.length);
+    }else if(!API_BASE && url.indexOf('/api/') === 0){
+      rest = url;
+    }else{
+      for(var ci=0; ci<API_CANDIDATES.length; ci++){
+        var cb = API_CANDIDATES[ci];
+        if(cb && url.indexOf(cb) === 0){ rest = url.slice(cb.length); break; }
+      }
+    }
+    if(rest === null || rest.indexOf('/api/') !== 0) return nativeFetch(input, init);
+    var bases = [];
+    if(API_BASE || API_BASE === '') bases.push(API_BASE);
+    for(var bi=0; bi<API_CANDIDATES.length; bi++){
+      if(API_CANDIDATES[bi] !== API_BASE) bases.push(API_CANDIDATES[bi]);
+    }
+    var userSignal = init && init.signal;
+    var lastErr = null;
+    for(var i=0; i<bases.length; i++){
+      var base = bases[i];
+      var ctl = new AbortController();
+      var timer = setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 4500);
+      var opts = {};
+      if(init){ for(var k in init) opts[k] = init[k]; }
+      opts.signal = ctl.signal;
+      var onAbort = function(){ try{ ctl.abort(); }catch(e){} };
+      if(userSignal){
+        if(userSignal.aborted){ clearTimeout(timer); throw new DOMException('Aborted', 'AbortError'); }
+        userSignal.addEventListener('abort', onAbort, {once:true});
+      }
+      try{
+        var r = await nativeFetch((base || '') + rest, opts);
+        clearTimeout(timer);
+        if(userSignal) userSignal.removeEventListener('abort', onAbort);
+        var respCt = String(r.headers.get('content-type') || '').toLowerCase();
+        if(respCt.indexOf('text/html') >= 0 || (base === '' && API_BASE !== '' && (r.status === 404 || r.status === 405))){
+          lastErr = new Error('HTTP ' + r.status + ' HTML');
+          continue;
+        }
+        var reqMethod = String((opts && opts.method) || 'GET').toUpperCase();
+        if(reqMethod === 'GET' && !r.ok && r.status >= 500){
+          lastErr = new Error('HTTP ' + r.status);
+          continue;
+        }
+        if(base !== API_BASE){ API_BASE = base; SUB_ORIGIN = API_BASE || location.origin; }
+        return r;
+      }catch(e){
+        clearTimeout(timer);
+        if(userSignal) userSignal.removeEventListener('abort', onAbort);
+        if(userSignal && userSignal.aborted) throw e;
+        lastErr = e;
+      }
+    }
+    throw lastErr || new Error('network error');
+  };
+
+  function apiUrl(path){ return API_BASE + path; }
+  var $ = function(s){ return document.querySelector(s); };
+  var TOKEN_KEY = 'cfadmin_token_v1';
+  var token = '';
+  try{ token = localStorage.getItem(TOKEN_KEY) || ''; }catch(e){}
+  var data = null;
+  var serverOffset = 0;
+  var selectedDuration = '15';
+  var lastGenKey = '';
+  var toastTimer = 0;
+
+  var loginView = $('#loginView'), appView = $('#appView');
+  var adminPw = $('#adminPw'), loginBtn = $('#loginBtn'), loginMsg = $('#loginMsg');
+  var refreshBtn = $('#refreshBtn'), logoutBtn = $('#logoutBtn');
+  var durChips = $('#durChips'), customRow = $('#customRow'), customVal = $('#customVal'), customUnit = $('#customUnit');
+  var keyNote = $('#keyNote'), genBtn = $('#genBtn'), genResult = $('#genResult'), genKeyText = $('#genKeyText'), genKeyMeta = $('#genKeyMeta');
+  var copyGenBtn = $('#copyGenBtn'), newGenBtn = $('#newGenBtn');
+  var keyList = $('#keyList'), codeList = $('#codeList'), keyCount = $('#keyCount'), codeCount = $('#codeCount');
+  var toastEl = $('#toast');
+
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function toast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 2200);
+  }
+  function nowMs(){ return Date.now() + serverOffset; }
+  function pad(n){ return String(n).padStart(2, '0'); }
+  function fmtDate(ts){
+    if(!ts) return '—';
+    try{
+      var parts = new Intl.DateTimeFormat('zh-CN', {
+        timeZone:'Asia/Shanghai', year:'numeric', month:'2-digit', day:'2-digit',
+        hour:'2-digit', minute:'2-digit', hour12:false
+      }).formatToParts(new Date(ts));
+      var o = {};
+      for(var i=0;i<parts.length;i++) o[parts[i].type] = parts[i].value;
+      return o.year + '-' + o.month + '-' + o.day + ' ' + o.hour + ':' + o.minute;
+    }catch(e){
+      var d = new Date(ts);
+      return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+  }
+  function fmtDur(min){
+    min = Number(min) || 0;
+    if(min % 1440 === 0) return (min / 1440) + ' 天';
+    if(min % 60 === 0) return (min / 60) + ' 小时';
+    return min + ' 分钟';
+  }
+  function fmtRemain(ts){
+    var diff = Number(ts || 0) - nowMs();
+    if(diff <= 0) return '已过期';
+    var d = Math.floor(diff / 86400000);
+    var h = Math.floor((diff % 86400000) / 3600000);
+    var m = Math.floor((diff % 3600000) / 60000);
+    if(d > 0) return '剩余 ' + d + ' 天 ' + h + ' 小时';
+    if(h > 0) return '剩余 ' + h + ' 小时 ' + m + ' 分钟';
+    return '剩余 ' + Math.max(1, m) + ' 分钟';
+  }
+  function badge(status){
+    var map = {
+      active:['有效','active'], pending:['已激活 · 待绑定','pending'], unused:['未使用','unused'],
+      expired:['已过期','expired'], disabled:['已停用','disabled'], replaced:['已替换','replaced'],
+      legacy:['旧码 · 需密钥','legacy']
+    };
+    var x = map[status] || [status || '未知',''];
+    return '<span class="badge ' + x[1] + '">' + esc(x[0]) + '</span>';
+  }
+  function copyText(text, okMsg){
+    text = String(text || '');
+    if(!text) return;
+    var done = function(){ toast(okMsg || '已复制'); };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done).catch(function(){ fallbackCopy(text, done); });
+    }else{
+      fallbackCopy(text, done);
+    }
+  }
+  function fallbackCopy(text, done){
+    try{
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      done();
+    }catch(e){ toast('复制失败，请长按选择复制'); }
+  }
+  function showLogin(msg){
+    appView.hidden = true;
+    loginView.hidden = false;
+    loginMsg.textContent = msg || '';
+    loginMsg.className = 'msg';
+  }
+  function showApp(){
+    loginView.hidden = true;
+    appView.hidden = false;
+  }
+
+  async function api(path, opts){
+    opts = opts || {};
+    var headers = { 'content-type':'application/json' };
+    if(token) headers['X-Admin-Token'] = token;
+    var r = await fetch(apiUrl(path), {
+      method: opts.method || 'GET',
+      headers: headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+      cache: 'no-store'
+    });
+    var j = null;
+    try{ j = await r.json(); }catch(e){}
+    if(r.status === 401 && path !== '/api/admin/login'){
+      token = '';
+      try{ localStorage.removeItem(TOKEN_KEY); }catch(e){}
+      showLogin('登录已失效，请重新输入密码');
+      throw new Error((j && j.message) || '请重新登录');
+    }
+    if(!r.ok || !j || !j.ok){
+      throw new Error((j && j.message) || (j && j.error) || ('请求失败 ' + r.status));
+    }
+    return j;
+  }
+
+  async function loadOverview(silent){
+    if(!token) return;
+    if(!silent){ refreshBtn.disabled = true; }
+    try{
+      var j = await api('/api/admin/overview');
+      data = j;
+      serverOffset = (Number(j.server_now) || Date.now()) - Date.now();
+      renderAll();
+      if(silent !== true) toast('已刷新');
+    }catch(e){
+      if(token){ toast(e.message || '加载失败'); }
+    }finally{
+      refreshBtn.disabled = false;
+    }
+  }
+
+  function renderAll(){
+    if(!data) return;
+    var s = data.stats || {};
+    $('#stActive').textContent = s.keys_active || 0;
+    $('#stUnused').textContent = s.keys_unused || 0;
+    $('#stDead').textContent = (s.keys_expired || 0) + (s.keys_disabled || 0);
+    $('#stCodes').textContent = s.codes_total || 0;
+    $('#stCodesActive').textContent = s.codes_active || 0;
+    $('#stLegacy').textContent = s.codes_legacy || 0;
+    renderKeys();
+    renderCodes();
+  }
+
+  function renderKeys(){
+    var keys = (data && data.keys) || [];
+    keyCount.textContent = keys.length + ' 个';
+    if(!keys.length){
+      keyList.innerHTML = '<div class="list-empty">还没有密钥，点击上方“生成密钥”创建。</div>';
+      return;
+    }
+    var html = '';
+    for(var i=0;i<keys.length;i++){
+      var k = keys[i];
+      var bound = k.bound_code ? String(k.bound_code) : '';
+      var meta = '<div class="item-meta">有效期 <b>' + esc(fmtDur(k.duration_min)) + '</b> · 创建 ' + esc(fmtDate(k.created_at));
+      if(k.note) meta += ' · <span class="note">' + esc(k.note) + '</span>';
+      meta += '</div>';
+      var line2 = '';
+      if(bound){
+        line2 = '<div class="item-meta">绑定订阅 <b>' + esc(bound) + '</b>';
+        if(k.expires_at) line2 += ' · 到期 ' + esc(fmtDate(k.expires_at)) + '（' + esc(fmtRemain(k.expires_at)) + '）';
+        line2 += '</div>';
+      }else if(k.status === 'unused'){
+        line2 = '<div class="item-meta">未激活 · 客户在前端输入后开始倒计时</div>';
+      }else if(k.status === 'pending'){
+        line2 = '<div class="item-meta">已激活 · 等待客户测速生成订阅码'
+          + (k.expires_at ? ' · 到期 ' + esc(fmtDate(k.expires_at)) : '') + '</div>';
+      }else if(k.expires_at){
+        line2 = '<div class="item-meta">到期 ' + esc(fmtDate(k.expires_at)) + '（' + esc(fmtRemain(k.expires_at)) + '）</div>';
+      }
+      var actions = '<div class="item-actions">'
+        + '<button type="button" class="btn small" data-act="copy-key" data-key="' + esc(k.key) + '">复制密钥</button>';
+      if(bound){
+        actions += '<button type="button" class="btn small" data-act="copy-sub" data-code="' + esc(bound) + '">复制订阅链接</button>';
+      }
+      if(k.status === 'unused' || k.status === 'active' || k.status === 'pending'){
+        actions += '<button type="button" class="btn small danger" data-act="disable-key" data-key="' + esc(k.key) + '" data-disabled="0">停用</button>';
+      }else if(k.status === 'disabled'){
+        actions += '<button type="button" class="btn small" data-act="enable-key" data-key="' + esc(k.key) + '" data-disabled="1">恢复启用</button>';
+      }
+      actions += '</div>';
+      html += '<div class="item">' +
+        '<div class="item-top"><span class="item-key">' + esc(k.key) + '</span>' + badge(k.status) + '</div>' +
+        meta + line2 + actions +
+      '</div>';
+    }
+    keyList.innerHTML = html;
+  }
+
+  function renderCodes(){
+    var codes = (data && data.codes) || [];
+    codeCount.textContent = codes.length + ' 个';
+    if(!codes.length){
+      codeList.innerHTML = '<div class="list-empty">暂无用户订阅。</div>';
+      return;
+    }
+    var html = '';
+    for(var i=0;i<codes.length;i++){
+      var c = codes[i];
+      var meta = '<div class="item-meta">节点 ' + (Number(c.item_count) || 0) + ' 个 · 最近测速 ' + esc(fmtDate(c.updated_at)) + ' · 累计 ' + (Number(c.tests) || 0) + ' 次</div>';
+      var licLine = '';
+      if(c.license_key){
+        licLine = '<div class="item-meta">绑定密钥 <b>' + esc(c.license_key) + '</b>'
+          + (c.note ? ' · <span class="note">' + esc(c.note) + '</span>' : '') + '</div>' +
+          '<div class="item-meta">到期 <b>' + esc(fmtDate(c.license_expires_at)) + '</b>（' + esc(fmtRemain(c.license_expires_at)) + '）</div>';
+      }else{
+        licLine = '<div class="item-meta">升级前旧订阅码 · 未绑定密钥（需输入密钥后恢复）</div>';
+      }
+      var actions = '<div class="item-actions">'
+        + '<button type="button" class="btn small" data-act="copy-sub" data-code="' + esc(c.code) + '">复制订阅链接</button>'
+        + '</div>';
+      html += '<div class="item">' +
+        '<div class="item-top"><span class="item-title"><span class="item-code">' + esc(c.code) + '</span>' + badge(c.status) + '</span></div>' +
+        meta + licLine + actions +
+      '</div>';
+    }
+    codeList.innerHTML = html;
+  }
+
+  function updateDurChips(){
+    var chips = durChips.querySelectorAll('.dur-chip');
+    for(var i=0;i<chips.length;i++){
+      var dm = chips[i].getAttribute('data-minutes');
+      var v = dm ? (dm + 'm') : chips[i].getAttribute('data-days');
+      chips[i].classList.toggle('on', v === selectedDuration);
+    }
+    customRow.hidden = selectedDuration !== 'custom';
+  }
+  function durationMinutes(){
+    if(selectedDuration === 'custom'){
+      var v = parseFloat(customVal.value);
+      if(!isFinite(v) || v <= 0) throw new Error('请输入大于 0 的自定义时长');
+      var unit = customUnit.value;
+      var factor = unit === 'day' ? 1440 : (unit === 'hour' ? 60 : 1);
+      var mins = Math.round(v * factor);
+      if(mins < 1) mins = 1;
+      if(mins > 366 * 24 * 60) throw new Error('最长支持 366 天');
+      return mins;
+    }
+    if(selectedDuration && selectedDuration.slice(-1) === 'm'){
+      return Math.round(parseFloat(selectedDuration.slice(0, -1)) || 1);
+    }
+    return Math.round(parseFloat(selectedDuration) * 1440);
+  }
+  async function generateKey(){
+    var mins;
+    try{ mins = durationMinutes(); }catch(e){ toast(e.message); return; }
+    genBtn.disabled = true;
+    genBtn.textContent = '生成中…';
+    try{
+      var j = await api('/api/admin/keys', { method:'POST', body:{ duration_min: mins, note: keyNote.value.trim(), count: 1 } });
+      var item = j.created && j.created[0];
+      if(!item) throw new Error('生成失败');
+      lastGenKey = item.key;
+      genKeyText.textContent = item.key;
+      genKeyMeta.textContent = '有效期 ' + fmtDur(item.duration_min) + (item.note ? ' · 备注：' + item.note : '') + ' · 未激活，客户输入后开始计时';
+      genResult.hidden = false;
+      toast('密钥已生成');
+      loadOverview(true);
+    }catch(e){
+      toast(e.message || '生成失败');
+    }finally{
+      genBtn.disabled = false;
+      genBtn.textContent = '生成密钥';
+    }
+  }
+
+  async function toggleKey(key, disable){
+    if(disable && !confirm('停用后该客户的订阅刷新会立即失效，确定停用吗？')) return;
+    try{
+      await api('/api/admin/key/disable', { method:'POST', body:{ key: key, disabled: disable ? 1 : 0 } });
+      toast(disable ? '已停用密钥' : '已重新启用密钥');
+      loadOverview(true);
+    }catch(e){ toast(e.message || '操作失败'); }
+  }
+
+  // 事件绑定
+  loginBtn.addEventListener('click', async function(){
+    var pw = adminPw.value;
+    if(!pw){ loginMsg.textContent = '请输入管理员密码'; loginMsg.className = 'msg'; return; }
+    loginBtn.disabled = true; loginBtn.textContent = '登录中…'; loginMsg.textContent = '';
+    try{
+      var r = await fetch(apiUrl('/api/admin/login'), {
+        method:'POST', headers:{ 'content-type':'application/json' },
+        body: JSON.stringify({ password: pw }), cache:'no-store'
+      });
+      var j = await r.json();
+      if(!r.ok || !j || !j.ok) throw new Error((j && j.message) || '登录失败');
+      token = j.token;
+      try{ localStorage.setItem(TOKEN_KEY, token); }catch(e){}
+      adminPw.value = '';
+      showApp();
+      await loadOverview(true);
+    }catch(e){
+      loginMsg.textContent = e.message || '登录失败';
+      loginMsg.className = 'msg';
+    }finally{
+      loginBtn.disabled = false; loginBtn.textContent = '登录后台';
+    }
+  });
+  adminPw.addEventListener('keydown', function(e){ if(e.key === 'Enter') loginBtn.click(); });
+
+  logoutBtn.addEventListener('click', function(){
+    token = ''; data = null;
+    try{ localStorage.removeItem(TOKEN_KEY); }catch(e){}
+    showLogin('');
+    toast('已退出后台');
+  });
+  refreshBtn.addEventListener('click', function(){ loadOverview(false); });
+
+  durChips.addEventListener('click', function(e){
+    var btn = e.target && e.target.closest ? e.target.closest('.dur-chip') : null;
+    if(!btn) return;
+    var dm = btn.getAttribute('data-minutes');
+    selectedDuration = dm ? (dm + 'm') : (btn.getAttribute('data-days') || '15');
+    updateDurChips();
+  });
+  genBtn.addEventListener('click', generateKey);
+  keyNote.addEventListener('keydown', function(e){ if(e.key === 'Enter') genBtn.click(); });
+  copyGenBtn.addEventListener('click', function(){ copyText(lastGenKey, '密钥已复制'); });
+  newGenBtn.addEventListener('click', function(){
+    genResult.hidden = true;
+    keyNote.value = '';
+    keyNote.focus();
+  });
+
+  keyList.addEventListener('click', function(e){
+    var btn = e.target && e.target.closest ? e.target.closest('button[data-act]') : null;
+    if(!btn) return;
+    var act = btn.getAttribute('data-act');
+    if(act === 'copy-key'){ copyText(btn.getAttribute('data-key'), '密钥已复制'); }
+    else if(act === 'copy-sub'){ copyText(SUB_ORIGIN + '/s/' + btn.getAttribute('data-code'), '订阅链接已复制'); }
+    else if(act === 'disable-key'){ toggleKey(btn.getAttribute('data-key'), true); }
+    else if(act === 'enable-key'){ toggleKey(btn.getAttribute('data-key'), false); }
+  });
+  codeList.addEventListener('click', function(e){
+    var btn = e.target && e.target.closest ? e.target.closest('button[data-act]') : null;
+    if(!btn) return;
+    if(btn.getAttribute('data-act') === 'copy-sub'){
+      copyText(SUB_ORIGIN + '/s/' + btn.getAttribute('data-code'), '订阅链接已复制');
+    }
+  });
+
+  updateDurChips();
+  if(token){
+    showApp();
+    loadOverview(true);
+  }else{
+    showLogin('');
+  }
+})();
+</script>
+</body>
+</html>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
 <script>window.__ADMIN_API_BASE__='https://cf.onkkcc2027.ccwu.cc';</script>
 <script>
 (async function(){
