@@ -1024,11 +1024,13 @@
       if(API_CANDIDATES[bi] !== API_BASE) bases.push(API_CANDIDATES[bi]);
     }
     var userSignal = init && init.signal;
+    var isGetReq = String((init && init.method) || 'GET').toUpperCase() === 'GET';
     var lastErr = null;
     for(var i=0; i<bases.length; i++){
       var base = bases[i];
       var ctl = new AbortController();
-      var timer = setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, rest.indexOf('/api/webopen') === 0 ? 75000 : 4500);
+      // 非 GET（写操作）只在当前入口发一次，不换入口重放，超时放宽到 30s，避免重复写入/被 4.5s 掐断
+      var timer = setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, rest.indexOf('/api/webopen') === 0 ? 75000 : (isGetReq ? 4500 : 30000));
       var opts = {};
       if(init){ for(var k in init) opts[k] = init[k]; }
       opts.signal = ctl.signal;
@@ -1044,10 +1046,10 @@
         var respCt = String(r.headers.get('content-type') || '').toLowerCase();
         if(respCt.indexOf('text/html') >= 0 || (base === '' && API_BASE !== '' && (r.status === 404 || r.status === 405))){
           lastErr = new Error('HTTP ' + r.status + ' HTML');
+          if(!isGetReq) break;
           continue;
         }
-        var reqMethod = String((opts && opts.method) || 'GET').toUpperCase();
-        if(reqMethod === 'GET' && !r.ok && r.status >= 500){
+        if(isGetReq && !r.ok && r.status >= 500){
           lastErr = new Error('HTTP ' + r.status);
           continue;
         }
@@ -1058,6 +1060,7 @@
         if(userSignal) userSignal.removeEventListener('abort', onAbort);
         if(userSignal && userSignal.aborted) throw e;
         lastErr = e;
+        if(!isGetReq) break;
       }
     }
     throw lastErr || new Error('network error');
@@ -2279,7 +2282,7 @@
         var r = null;
         for(var attempt=0; attempt<2; attempt++){
           var ctl = new AbortController();
-          var timer = setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 12000);
+          var timer = setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 30000);
           try{
             r = await fetch(apiUrl('/api/test'), { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(payload), signal: ctl.signal, cache:'no-store' });
             clearTimeout(timer);
